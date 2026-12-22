@@ -9,6 +9,9 @@
 
 #include "esp_chip_info.h"
 #include "esp_console.h"
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+#include "driver/usb_serial_jtag.h"
+#endif
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "nvs.h"
@@ -21,6 +24,14 @@
 #include "nvs_flash.h"
 #include "opal.h"
 #include "opal_esp.h"
+#include "host_api.h"
+
+static char g_name[OPAL_NAME_LEN];
+
+const char *api_name(void)
+{
+    return g_name;
+}
 
 static void addr_s(const opal_addr_t *a, char out[18])
 {
@@ -56,6 +67,11 @@ static const char *EV[] = {"NEW", "UPDATED", "AWAY", "BACK", "LOST"};
 static void on_nbr(void *ctx, const opal_nbr_info_t *n, opal_nbr_event_t ev)
 {
     (void)ctx;
+    api_note_nbr(n, ev);
+    if (api_active()) {
+        api_ev_nbr(n, ev);
+        return;
+    }
     char a[18];
     addr_s(&n->addr, a);
     printf("[nbr] %-7s #%d %s rssi %d  t=%" PRIu32 "ms", EV[ev], n->slot, a, n->rssi, esp_log_timestamp());
@@ -70,6 +86,10 @@ static void on_rx(void *ctx, const opal_addr_t *src, const uint8_t *d, size_t le
     g_rx_n++;
     g_rx_bytes += len;
     if (g_quiet) return;
+    if (api_active()) {
+        api_ev_rx(src, d, len, rssi);
+        return;
+    }
     char a[18];
     addr_s(src, a);
     printf("[rx] t=%lldus %s (%d dBm, %u B): ", now_us(), a, rssi, (unsigned)len);
@@ -85,6 +105,10 @@ static void on_confirm(void *ctx, uint32_t h, bool ok)
     else
         g_ack_fail++;
     if (g_quiet) return;
+    if (api_active()) {
+        api_ev_ack(h, ok);
+        return;
+    }
     printf("[ack] t=%lldus #%" PRIu32 " %s\n", now_us(), h, ok ? "delivered" : "NOT acknowledged");
 }
 
@@ -94,6 +118,10 @@ static void on_group(void *ctx, const opal_addr_t *src, bool pub, const uint8_t 
     g_rx_n++;
     g_rx_bytes += len;
     if (g_quiet) return;
+    if (api_active()) {
+        api_ev_group(src, pub, d, len, rssi);
+        return;
+    }
     char a[18];
     addr_s(src, a);
     printf("[group] t=%lldus %s %s (%d dBm): ", now_us(), pub ? "public" : "keyed", a, rssi);
@@ -104,6 +132,11 @@ static void on_group(void *ctx, const opal_addr_t *src, bool pub, const uint8_t 
 static void on_attr(void *ctx, const opal_addr_t *src, const opal_attr_t *at)
 {
     (void)ctx;
+    api_note_attr(src, at);
+    if (api_active()) {
+        api_ev_attr(src, at);
+        return;
+    }
     char a[18];
     addr_s(src, a);
     printf("[attr] t=%lldus %s type %u: ", now_us(), a, at->type);
@@ -114,6 +147,10 @@ static void on_attr(void *ctx, const opal_addr_t *src, const opal_attr_t *at)
 static void on_chan(void *ctx, opal_chan_state_t st, uint8_t ch, const opal_addr_t *peer, uint32_t lease)
 {
     (void)ctx;
+    if (api_active()) {
+        api_ev_chan(st, ch, peer, lease);
+        return;
+    }
     char a[18] = "-";
     if (peer) addr_s(peer, a);
     printf("[chan] t=%lldus ", now_us());
@@ -126,6 +163,10 @@ static void on_chan(void *ctx, opal_chan_state_t st, uint8_t ch, const opal_addr
 static void on_contact(void *ctx, int idx, const char *name, const opal_addr_t *from)
 {
     (void)ctx;
+    if (api_active()) {
+        api_ev_contact(idx, name, from);
+        return;
+    }
     char a[18];
     addr_s(from, a);
     printf("[contact] #%d '%s' shared its recognition key (from %s)\n", idx, name, a);
@@ -527,6 +568,7 @@ void app_main(void)
         snprintf(cfg.name, sizeof cfg.name, "%s-%02x%02x", CONFIG_IDF_TARGET + 5, m[4], m[5]);
     }
     cfg.name[OPAL_NAME_LEN - 1] = 0;
+    memcpy(g_name, cfg.name, sizeof g_name);
     static const opal_callbacks_t cb = {NULL, on_nbr, on_rx, on_confirm, on_group, on_attr, on_chan, on_contact};
     ESP_ERROR_CHECK(opal_esp_start(&cfg, &cb));
     printf("name '%s'\n", cfg.name);
@@ -535,10 +577,16 @@ void app_main(void)
     esp_console_repl_config_t rc = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
     rc.prompt = "opal>";
     rc.task_stack_size = 8192;
-    rc.max_cmdline_length = 512;
+    rc.max_cmdline_length = 3072; /* `j send` carries up to 1440 bytes in hex */
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
     esp_console_dev_usb_serial_jtag_config_t hw = ESP_CONSOLE_DEV_USB_SERIAL_JTAG_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_console_new_repl_usb_serial_jtag(&hw, &rc, &repl));
+    /* The REPL installs the USB driver with 256-byte buffers, and the receive interrupt drops what does
+     * not fit: a host writing a long `j send` line at USB speed loses most of it. The REPL task reads only
+     * after esp_console_start_repl(), so the driver can be swapped for one with 4 KB buffers here. */
+    usb_serial_jtag_driver_uninstall();
+    usb_serial_jtag_driver_config_t ujc = {.rx_buffer_size = 4096, .tx_buffer_size = 4096};
+    ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&ujc));
 #elif CONFIG_ESP_CONSOLE_USB_CDC
     esp_console_dev_usb_cdc_config_t hw = ESP_CONSOLE_DEV_CDC_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_console_new_repl_usb_cdc(&hw, &rc, &repl));
@@ -570,6 +618,7 @@ void app_main(void)
     reg("rxcount", "rxcount [reset]: frames and bytes received", cmd_rxcount);
 #endif
     reg("restart", "Reboot", cmd_restart);
+    reg("j", "j <id> <op> [args]: machine interface with JSON replies (host_api.c)", api_cmd);
     cmd_info(0, NULL);
     ESP_ERROR_CHECK(esp_console_start_repl(repl));
 }
