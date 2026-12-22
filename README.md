@@ -8,13 +8,16 @@ them instantly and opportunistically, and exchanges data, with no access point, 
 
 ## Demo
 
-![OPAL demo: a phone with an ESP32-S3 and a PC with two ESP32-C6](docs/demo/opal-demo.gif)
+![Testbed: a laptop with two ESP32-C6 on USB, and a phone with an ESP32-S3 on its USB-C port, on one table](docs/demo/testbed.jpg)
 
-**The whole demo, 89 s** ([MP4](docs/demo/opal-demo.mp4)). Left: a OnePlus 9 Pro running the Android test app, with an
-ESP32-S3 on its USB-C port. Right: `opal-tui` on a PC driving two ESP32-C6 (PC-Alice, PC-Bob). Nothing else:
-no access point, no pairing, no Internet. Recorded on 2026-12-22 with the firmware of the commit that added
-this video (default preset: stock Wi-Fi PHY, 6 Mb/s OFDM, channel 6, 20 dBm), the three boards in one room
-(RSSI between −24 and −51 dBm). Figures below are read off the video. In order:
+*The testbed: the PC is the laptop, with the two ESP32-C6 on its USB ports (left and right); the phone,
+front, has the ESP32-S3 (external antenna) on a short USB-C cable. All on one table, a few tens of
+centimetres apart.*
+
+In the video, left: a OnePlus 9 Pro running the Android test app, with the ESP32-S3. Right: `opal-tui` on the
+PC driving the two ESP32-C6 (PC-Alice, PC-Bob). Nothing else: no access point, no pairing, no Internet.
+Recorded on 2026-12-22 with the firmware of the commit that added this video (default preset: stock Wi-Fi
+PHY, 6 Mb/s OFDM, channel 6, 20 dBm; RSSI between −24 and −51 dBm). Figures are read off the video. In order:
 
 1. **Discovery:** PC-Bob switches its radio on; the phone and PC-Alice list it straight away, name included.
 2. **Group chat:** one public group frame reaches every neighbour, without any connection being set up.
@@ -26,14 +29,11 @@ this video (default preset: stock Wi-Fi PHY, 6 Mb/s OFDM, channel 6, 20 dBm), th
 7. **Leaving:** PC-Bob goes silent; both other nodes drop it about 10 s later (rule: 10·Imax + 1 s after the
    last frame heard, and its last beacon came up to 1 s before the switch).
 
-![Testbed: a laptop with two ESP32-C6 on USB, and a phone with an ESP32-S3 on its USB-C port, on one table](docs/demo/testbed.jpg)
+![OPAL demo: a phone with an ESP32-S3 and a PC with two ESP32-C6](docs/demo/opal-demo.gif)
 
-*The testbed of the video: the PC is the laptop, with the two ESP32-C6 on its USB ports (left and right);
-the phone, front, has the ESP32-S3 (external antenna) on a short USB-C cable. All on one table, a few tens of
-centimetres apart.*
-
-The demo is a script: `tools/demo/demo.sh` drives the phone (adb) and the PC client (tmux) and records both,
-`tools/demo/compose.sh` lays them out side by side. One take, no editing beyond that.
+*The whole demo, 89 s, one take ([MP4](docs/demo/opal-demo.mp4)).* It is a script: `tools/demo/demo.sh`
+drives the phone (adb) and the PC client (tmux) and records both, `tools/demo/compose.sh` lays them out side
+by side.
 
 ## Goals
 
