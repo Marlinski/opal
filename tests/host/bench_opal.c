@@ -130,8 +130,8 @@ static void b_loss(void)
     FILE *f = csv(name, "variant,loss_pct,run,mesh_ms,spurious_lost_per_min");
     const int loss[] = {0, 10, 20, 30, 40, 50};
     for (int v = 0; v < 6; v++)
-        for (int r = 0; r < 20; r++) {
-            sim_seed = 9000 + v * 100 + r;
+        for (int r = 0; r < 200; r++) {
+            sim_seed = 9000 + v * 1000 + r;
             sim_init(6, NULL);
             sim_loss = loss[v] / 100.0;
             for (int i = 0; i < 6; i++) sim_start(i);

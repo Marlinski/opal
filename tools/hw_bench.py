@@ -2,7 +2,7 @@
 """OPAL hardware benchmark: two opal_node boards on USB, driven through their consoles.
 
     . ~/esp/esp-idf-v6.1.1/export.sh          # pyserial
-    tools/hw_bench.py OUTDIR PORT_A PORT_B [--quick]
+    tools/hw_bench.py OUTDIR PORT_A PORT_B [--quick | --env-only]
 
 Writes raw CSV files into OUTDIR (one row per sample) and hw_env.json (what the boards report
 about themselves). Every latency is taken from the chips' own clocks (esp_timer, 1 us), never
@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bench  # noqa: E402
 
 QUICK = "--quick" in sys.argv
+ENV_ONLY = "--env-only" in sys.argv  # only record what the boards report (hw_env_post.json), no measurement
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 if len(args) != 3:
     sys.exit(__doc__)
@@ -86,6 +87,20 @@ addr = {A: addr_of(A), B: addr_of(B)}
 print("A", addr[A], " B", addr[B], flush=True)
 if not wait_neighbours():
     sys.exit("the boards do not see each other")
+
+
+def snapshot():
+    """What each board reports, including its neighbour table (RSSI as seen by that board)."""
+    out = {}
+    for name, i in (("A", A), ("B", B)):
+        out[name] = {**info(i), "nbrs": [l for l in b.cmd(i, "nbrs", 0.5) if l.startswith("#")]}
+    return out
+
+
+if ENV_ONLY:
+    json.dump({"taken_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "boards": snapshot()},
+              open(os.path.join(OUT, "hw_env_post.json"), "w"), indent=2)
+    sys.exit(0)
 
 # 1. self-test
 f = csv("hw_selftest.csv", "board,run,all_ok,x25519_ms")
@@ -200,5 +215,6 @@ f.close()
 b.cmd(A, "attr 7", 0.3)
 
 env["finished_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+env["after"] = snapshot()
 json.dump(env, open(os.path.join(OUT, "hw_env.json"), "w"), indent=2)
 print("all done", flush=True)
