@@ -21,6 +21,9 @@ esp_err_t opal_esp_start(const opal_config_t *cfg, const opal_callbacks_t *cb);
 /* The core is single-threaded: wrap every call from another task in lock/unlock.
  * Callbacks run in the OPAL task with the lock held. */
 opal_t *opal_esp_lock(void);
+/* Radio switch for demos and tests: off = no frame sent or received (the node seems out of range). */
+void opal_esp_radio(bool on);
+bool opal_esp_radio_on(void);
 void opal_esp_unlock(void);
 
 /* Persistent settings of the application, in the same NVS namespace. */

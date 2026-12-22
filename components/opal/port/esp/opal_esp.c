@@ -79,8 +79,13 @@ static void post_txdone(uint32_t tag, bool ok)
     xQueueSend(s.q, &e, pdMS_TO_TICKS(10));
 }
 
+/* Demo and test switch: with the radio "off" the node neither sends nor hears anything, as if it had
+ * left range. The Wi-Fi driver keeps running, so switching back on is instant. */
+static volatile bool s_radio_off;
+
 static void recv_cb(const esp_now_recv_info_t *info, const uint8_t *data, int len)
 {
+    if (s_radio_off) return;
     if (len <= 0 || len > OPAL_MAX_FRAME) return;
     if (uxQueueSpacesAvailable(s.q) <= QRESERVE) return; /* keep room for confirms */
     ev_t *e = malloc(sizeof *e + len);
@@ -165,6 +170,11 @@ static void send_next(void)
     if (memcmp(it.dst, BCAST, 6) != 0) ensure_peer(it.dst);
     s.busy = true;
     s.inflight_tag = it.tag;
+    if (s_radio_off) { /* dropped on the floor, like a frame nobody hears */
+        free(it.data);
+        post_txdone(it.tag, false);
+        return;
+    }
     esp_err_t err = esp_now_send(it.dst, it.data, it.len);
     free(it.data);
     if (err != ESP_OK) {
@@ -335,4 +345,14 @@ esp_err_t opal_esp_start(const opal_config_t *cfg, const opal_callbacks_t *cb)
     }
     xTaskCreate(task, "opal", 6144, NULL, 6, NULL);
     return ESP_OK;
+}
+
+void opal_esp_radio(bool on)
+{
+    s_radio_off = !on;
+}
+
+bool opal_esp_radio_on(void)
+{
+    return !s_radio_off;
 }

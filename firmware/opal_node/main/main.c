@@ -11,6 +11,7 @@
 #include "esp_console.h"
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
 #include "driver/usb_serial_jtag.h"
+#include "driver/usb_serial_jtag_vfs.h"
 #endif
 #include "esp_log.h"
 #include "esp_mac.h"
@@ -542,6 +543,85 @@ static int cmd_restart(int argc, char **argv)
     return 0;
 }
 
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+/* Console over USB-Serial-JTAG without linenoise. linenoise reads and echoes one character at a time,
+ * about 77 us each: a 1200-byte `j send` (2400 hex characters) took 185 ms before OPAL saw it. This task
+ * reads in blocks. Machine lines (`j ...`) are not echoed and get no prompt; typed lines keep echo,
+ * backspace and the `opal>` prompt. */
+#define CON_LINE 3200
+
+static void con_out(const char *s, size_t n)
+{
+    fwrite(s, 1, n, stdout);
+}
+
+static void console_task(void *arg)
+{
+    (void)arg;
+    static char line[CON_LINE];
+    static uint8_t buf[512];
+    size_t len = 0;
+    bool machine = false, held_j = false, overflow = false;
+    con_out("opal> ", 6);
+    fflush(stdout);
+    for (;;) {
+        int n = usb_serial_jtag_read_bytes(buf, sizeof buf, portMAX_DELAY);
+        for (int i = 0; i < n; i++) {
+            char c = (char)buf[i];
+            if (c == '\r' || c == '\n') {
+                if (held_j) con_out("j", 1);
+                if (!machine && (len || held_j)) con_out("\n", 1);
+                if (len && !overflow) {
+                    line[len] = 0;
+                    int ret = 0;
+                    esp_err_t e = esp_console_run(line, &ret);
+                    if (e == ESP_ERR_NOT_FOUND) printf("unknown command; type help\n");
+                    else if (e == ESP_ERR_INVALID_ARG) { /* empty */ }
+                } else if (overflow) {
+                    printf("line too long (max %d)\n", CON_LINE - 1);
+                }
+                if (!machine && (len || c == '\r')) con_out("opal> ", 6);
+                len = 0;
+                machine = held_j = overflow = false;
+                fflush(stdout);
+                continue;
+            }
+            if (c == 0x08 || c == 0x7f) { /* backspace, typed lines only */
+                if (held_j) {
+                    held_j = false;
+                    len = 0;
+                } else if (len && !machine) {
+                    len--;
+                    con_out("\b \b", 3);
+                }
+                continue;
+            }
+            if ((unsigned char)c < 0x20) continue;
+            if (len + 1 >= CON_LINE) {
+                overflow = true;
+                continue;
+            }
+            line[len++] = c;
+            if (machine) continue;
+            if (len == 1 && c == 'j') {
+                held_j = true; /* wait for the next character to tell `j <id>` from a typed word */
+                continue;
+            }
+            if (held_j) {
+                held_j = false;
+                if (c == ' ') {
+                    machine = true;
+                    continue;
+                }
+                con_out("j", 1);
+            }
+            con_out(&c, 1);
+        }
+        if (!machine) fflush(stdout);
+    }
+}
+#endif
+
 static void reg(const char *name, const char *help, esp_console_cmd_func_t fn)
 {
     esp_console_cmd_t c = {.command = name, .help = help, .func = fn};
@@ -579,14 +659,16 @@ void app_main(void)
     rc.task_stack_size = 8192;
     rc.max_cmdline_length = 3072; /* `j send` carries up to 1440 bytes in hex */
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
-    esp_console_dev_usb_serial_jtag_config_t hw = ESP_CONSOLE_DEV_USB_SERIAL_JTAG_CONFIG_DEFAULT();
-    ESP_ERROR_CHECK(esp_console_new_repl_usb_serial_jtag(&hw, &rc, &repl));
-    /* The REPL installs the USB driver with 256-byte buffers, and the receive interrupt drops what does
-     * not fit: a host writing a long `j send` line at USB speed loses most of it. The REPL task reads only
-     * after esp_console_start_repl(), so the driver can be swapped for one with 4 KB buffers here. */
-    usb_serial_jtag_driver_uninstall();
+    (void)repl;
+    (void)rc;
+    /* 4 KB buffers: with the default 256 B the receive interrupt drops most of a long `j send` line */
     usb_serial_jtag_driver_config_t ujc = {.rx_buffer_size = 4096, .tx_buffer_size = 4096};
     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&ujc));
+    usb_serial_jtag_vfs_use_driver();
+    esp_console_config_t cc = ESP_CONSOLE_CONFIG_DEFAULT();
+    cc.max_cmdline_length = CON_LINE;
+    cc.max_cmdline_args = 8;
+    ESP_ERROR_CHECK(esp_console_init(&cc));
 #elif CONFIG_ESP_CONSOLE_USB_CDC
     esp_console_dev_usb_cdc_config_t hw = ESP_CONSOLE_DEV_CDC_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_console_new_repl_usb_cdc(&hw, &rc, &repl));
@@ -620,5 +702,10 @@ void app_main(void)
     reg("restart", "Reboot", cmd_restart);
     reg("j", "j <id> <op> [args]: machine interface with JSON replies (host_api.c)", api_cmd);
     cmd_info(0, NULL);
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+    fflush(stdout);
+    xTaskCreate(console_task, "console", 8192, NULL, 5, NULL);
+#else
     ESP_ERROR_CHECK(esp_console_start_repl(repl));
+#endif
 }

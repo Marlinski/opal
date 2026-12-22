@@ -411,6 +411,19 @@ int api_cmd(int argc, char **argv)
         opal_esp_unlock();
         return done(id, r);
     }
+    if (!strcmp(op, "radio") && argc == 4) {
+        /* off: the node goes silent and deaf, as if it had left range; on: it comes back and announces
+         * itself at once (Trickle restarts at Imin) */
+        bool on = !strcmp(argv[3], "on");
+        opal_esp_radio(on);
+        r = OPAL_OK;
+        if (on) {
+            o = opal_esp_lock();
+            r = opal_set_discovery(o, CONFIG_OPAL_IMIN_MS, CONFIG_OPAL_IMAX_MS, CONFIG_OPAL_TRICKLE_K, CONFIG_OPAL_TRICKLE_DELTA);
+            opal_esp_unlock();
+        }
+        return done(id, r);
+    }
     if (!strcmp(op, "share") && argc == 4) {
         o = opal_esp_lock();
         r = dst(o, argv[3], &a);
