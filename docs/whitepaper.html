@@ -4,49 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OPAL yellow paper</title>
-<meta name="claude:search" content="A technical yellow paper for OPAL, an opportunistic ad-hoc link layer for mobile mesh communication in the 2.4 GHz band. It explains why Wi-Fi is a poor fit for ad hoc networking, then specifies the layer's services and mechanisms with animated diagrams. It is typeset like a LaTeX article on yellow paper, with numbered sections, figures, booktabs tables and equations.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <style>
 @font-face{font-family:LM;src:url(https://unpkg.com/latex.css@1.11.0/fonts/LM-regular.woff2) format("woff2");font-weight:normal;font-style:normal;font-display:swap}
 @font-face{font-family:LM;src:url(https://unpkg.com/latex.css@1.11.0/fonts/LM-italic.woff2) format("woff2");font-weight:normal;font-style:italic;font-display:swap}
 @font-face{font-family:LM;src:url(https://unpkg.com/latex.css@1.11.0/fonts/LM-bold.woff2) format("woff2");font-weight:bold;font-style:normal;font-display:swap}
 @font-face{font-family:LM;src:url(https://unpkg.com/latex.css@1.11.0/fonts/LM-bold-italic.woff2) format("woff2");font-weight:bold;font-style:italic;font-display:swap}
-:root{color-scheme:light;
---bg:#f7e27c;--ink:#1c1a14;--mute:#5c5226;
---fill:#efd35e;--fill2:#e3c246;
---red:#a8231b;--blue:#1d4a86}
+:root{color-scheme:light;--paper:#fcf2b8;--desk:#55534d;--ink:#1c1a14;--mute:#5f5634;--fill:#f4e38f;--fill2:#ebd474;--red:#a8231b;--blue:#1d4a86}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:24px}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 LM,"Latin Modern Roman","Computer Modern Serif",Georgia,serif;overflow-x:clip;font-kerning:normal}
-main{max-width:720px;margin:0 auto;padding:40px max(18px,4vw) 80px}
+html,body{margin:0;background:var(--desk)}
+body{color:var(--ink);font:13.3px/1.27 LM,"Latin Modern Roman","Computer Modern Serif",Georgia,serif;counter-reset:sec fig tab sub;font-kerning:normal}
+#book{width:794px;margin:0 auto;padding:24px 0 40px}
+.page{position:relative;width:794px;height:1123px;margin:0 auto 24px;background:var(--paper);box-shadow:0 2px 14px rgba(0,0,0,.45);padding:74px 60px 70px;display:flex;flex-direction:column;overflow:hidden}
+.hdr{position:absolute;top:36px;left:60px;right:60px;display:flex;justify-content:space-between;font-size:11px;color:var(--mute)}
+.ftr{position:absolute;bottom:34px;left:0;right:0;text-align:center;font-size:12px}
+.top:not(:empty){margin-bottom:14px}
+.top>*+*{margin-top:14px}
+.cols{flex:1;display:flex;gap:22px;min-height:0}
+.col{flex:1;overflow:hidden;min-height:0}
+#src{position:absolute;left:-9999px;top:0;width:326px}
+#loading{color:#eee;text-align:center;padding:40px;font-size:16px}
 p{margin:0;text-align:justify;hyphens:auto}
-p+p{text-indent:1.5em}
+p.ind{text-indent:1.4em}
+p.split,.env.split{text-align-last:justify}
+p.cont{text-indent:0}
 a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
 a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-.draft{font-size:14px;color:var(--mute);text-align:center;margin-bottom:36px;font-style:italic}
-h1{font-size:clamp(32px,5vw,40px);line-height:1.08;font-weight:normal;text-align:center;margin:0 0 18px}
-h1 span{display:block;font-size:.55em;margin-top:10px;line-height:1.25}
-.auth{text-align:center;font-size:18px;margin:0}
-.date{text-align:center;margin:4px 0 30px;text-indent:0!important}
-.abs{margin:0 auto 28px;max-width:600px;font-size:15.5px}
-.abs h2{font-size:16px;text-align:center;margin:0 0 6px;font-weight:bold}
-.abs h2{counter-increment:none}.abs h2::before{content:none}
-h2{font-size:22px;line-height:1.2;margin:42px 0 14px;font-weight:bold;counter-increment:sec;counter-reset:sub}
-h2::before{content:counter(sec);display:inline-block;min-width:1.6em}
-h3{font-size:18px;margin:26px 0 8px;font-weight:bold;counter-increment:sub}
-h3::before{content:counter(sec) "." counter(sub);display:inline-block;min-width:2.4em}
+.tb{text-align:center;padding-top:6px}
+.tb .draft{font-size:11.5px;color:var(--mute);font-style:italic;margin-bottom:16px}
+.tb h1{font-size:28px;line-height:1.12;font-weight:normal;margin:0 0 12px}
+.tb h1 span{display:block;font-size:19px;margin-top:6px}
+.tb .auth{font-size:15px}.tb .date{font-size:13px;margin-top:3px}
+.abs{font-weight:bold;font-size:12.4px;line-height:1.25;text-align:justify;hyphens:auto;margin-bottom:8px}
+.abs i{font-weight:bold}
+.kw{font-weight:bold;font-size:12.4px;margin-bottom:6px}
+h2{font-size:15px;line-height:1.2;margin:14px 0 6px;font-weight:bold;counter-increment:sec;counter-set:sub 0}
+h2::before{content:counter(sec);display:inline-block;min-width:1.5em}
 h2.nn{counter-increment:none}h2.nn::before{content:none}
-body{counter-reset:sec fig tab}
-.toc{font-size:15.5px;margin:0 0 10px}
-.toc h2{counter-increment:none;margin-top:10px}.toc h2::before{content:none}
-.toc ol{list-style:none;padding:0;margin:0}
-.toc li{display:flex;gap:.4em;align-items:baseline}
-.toc li.s{padding-left:2.2em}
-.toc li b{font-weight:bold}
-.toc li i{flex:1;border-bottom:1px dotted var(--mute);transform:translateY(-4px);font-style:normal}
-figure{margin:26px 0;counter-increment:fig}
-figure .sv{overflow-x:auto}
-figcaption{font-size:15px;line-height:1.45;margin-top:8px;text-align:justify;hyphens:auto}
+h3{font-size:13.6px;margin:10px 0 4px;font-weight:bold;counter-increment:sub}
+h3::before{content:counter(sec) "." counter(sub);display:inline-block;min-width:2.2em}
+.col>:first-child{margin-top:0}
+figure{margin:0 0 6px;counter-increment:fig}
+figcaption{font-size:11.6px;line-height:1.3;margin-top:5px;text-align:justify;hyphens:auto}
 figcaption::before{content:"Figure " counter(fig) ": ";font-weight:bold}
 .hint{color:var(--mute);font-style:italic}
 svg{display:block;width:100%;height:auto;font-family:LM,Georgia,serif;font-size:12px;color:var(--ink)}
@@ -57,75 +56,73 @@ svg .bx{fill:none;stroke:currentColor;stroke-width:1}
 svg .fl{fill:var(--fill)}svg .fl2{fill:var(--fill2)}
 svg .dash{stroke-dasharray:4 3}svg .dot{stroke-dasharray:1.5 2.5}
 svg .r{stroke:var(--red)}svg .rf,svg text.rf{fill:var(--red)}
-svg .b{stroke:var(--blue)}svg .bf,svg text.bf{fill:var(--blue)}
-svg .cf{fill:currentColor}svg .bgf{fill:var(--bg)}
+svg .bf,svg text.bf{fill:var(--blue)}
+svg .cf{fill:currentColor}svg .bgf{fill:var(--paper)}
 svg .sm{font-size:11px}svg .it{font-style:italic}svg .bd{font-weight:bold}
 svg .tt,.tt{font-family:KaTeX_Typewriter,"Courier New",monospace}
 svg[data-loop]{cursor:pointer}
 svg.paused *{animation-play-state:paused!important}
-.svc{border:1px solid var(--ink);padding:12px 16px 12px;margin:18px 0;background:var(--fill)}
+.svc{border:.8px solid var(--ink);padding:6px 9px 7px;margin:7px 0;background:var(--fill);font-size:12.6px;text-align:justify;hyphens:auto}
 .svc>b:first-child{font-weight:bold}
-.svc ul{margin:8px 0 0;padding-left:1.2em;font-size:15.5px}
-.svc li{margin:3px 0}
-.tt{font-size:.92em}
-.env{margin:14px 0}
+.svc ul{margin:4px 0 0;padding-left:1.1em}
+.svc li{margin:2px 0;text-align:left;hyphens:none}
+.tt{font-size:.9em}
+.env{margin:5px 0;text-align:justify;hyphens:auto}
+.env.cont{margin-top:0}
 .env>b:first-child{font-weight:bold}
-.tw{overflow-x:auto;margin:22px 0;counter-increment:tab}
-table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.35}
-caption{caption-side:top;text-align:left;font-size:15px;margin-bottom:8px}
+.eq{margin:6px 0}
+.katex{font-size:1.05em}
+.katex-display{margin:0}
+.tw{margin:0 0 6px;counter-increment:tab}
+.col .tw{margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:11.8px;line-height:1.28}
+.col table{font-size:10.6px}.col th,.col td{padding:2px 4px}
+caption{caption-side:top;text-align:left;font-size:11.6px;margin-bottom:5px}
 caption::before{content:"Table " counter(tab) ": ";font-weight:bold}
-thead tr{border-top:1.6px solid var(--ink);border-bottom:.8px solid var(--ink)}
-tbody tr:last-child{border-bottom:1.6px solid var(--ink)}
-th,td{text-align:left;padding:5px 8px;vertical-align:top}
+thead tr{border-top:1.3px solid var(--ink);border-bottom:.7px solid var(--ink)}
+tbody tr:last-child{border-bottom:1.3px solid var(--ink)}
+th,td{text-align:left;padding:3px 6px;vertical-align:top}
 th{font-weight:bold}
 td.n,th.n{text-align:right;white-space:nowrap}
-ol.steps{margin:10px 0;padding-left:1.6em}ol.steps li{margin:4px 0;text-align:justify}
-.katex{font-size:1.05em}
-.katex-display{margin:14px 0;overflow-x:auto;overflow-y:hidden}
-.refs{font-size:15px;padding-left:2.4em;margin:0}
-.refs li{margin:5px 0;text-align:left}
-.refs li::marker{content:"[" counter(list-item) "]  "}
-hr{border:0;border-top:.8px solid var(--ink);width:30%;margin:36px auto}
-@media(max-width:600px){body{font-size:16px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:.6px solid var(--mute)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:bold}.stack td:empty{display:none}}
+ol.steps{margin:4px 0;padding-left:1.5em}ol.steps li{margin:2px 0;text-align:justify;hyphens:auto}
+ol.refs{font-size:11.4px;padding-left:2.2em;margin:4px 0;line-height:1.28}
+ol.refs li{margin:3px 0;text-align:left}
+ol.refs li::marker{content:"[" counter(list-item) "] "}
+@page{size:A4;margin:0}
+@media print{html,body{background:none}#book{padding:0;zoom:1!important}.page{margin:0;box-shadow:none;break-after:page}}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
-<marker id="ah" viewBox="0 0 8 6" refX="7.5" refY="3" markerWidth="8" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L8,3 L0,6 z" fill="currentColor"/></marker>
-<marker id="ahr" viewBox="0 0 8 6" refX="7.5" refY="3" markerWidth="8" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L8,3 L0,6 z" fill="var(--red)"/></marker>
+<marker id="ahr" viewBox="0 0 8 6" refX="7.5" refY="3" markerWidth="8" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L8,3 L0,6 z" fill="#a8231b"/></marker>
 </defs>
 </svg>
-<main>
-<p class="draft">Draft v0.1 — for discussion. Mechanisms and numbers are proposals, not measurements, unless stated otherwise.</p>
+<div id="book"><p id="loading">Typesetting…</p></div>
 
-<h1>OPAL<span>An Opportunistic Ad-hoc Link layer<br>for mobile mesh communication</span></h1>
-<p class="auth">Lucien Loiseau</p>
-<p class="date">December 2026</p>
+<div id="src">
 
-<section class="abs">
-<h2>Abstract</h2>
-<p>Wi-Fi is the most widely deployed radio on earth, yet it is a poor substrate for ad hoc networking: its MAC is built around an access point, discovery is a scan, a secure link costs fourteen frames and is lost at the first disconnection, and broadcast is an afterthought. OPAL is a link layer (L1/L2) for opportunistic, infrastructure-less communication between mobile devices in the 2.4&nbsp;GHz band. It keeps exactly what Wi-Fi does well for coexistence, its channel access (CSMA/CA and the NAV), and redesigns everything above it around three goals: discover a neighbour within the time of one frame, make links free to create and re-create, and encrypt from the first byte without a handshake. OPAL exposes five services to the layers above: neighbour discovery, unicast data, group data, attribute publication and channel rendezvous. Multi-hop routing, delay-tolerant networking and IP are explicitly out of scope; they are built on top.</p>
-</section>
+<div class="tb" id="title">
+<div class="draft">Draft v0.1 — for discussion. Mechanisms and numbers are proposals, not measurements, unless stated otherwise.</div>
+<h1>OPAL<span>An Opportunistic Ad-hoc Link layer for mobile mesh communication</span></h1>
+<div class="auth">Lucien Loiseau</div>
+<div class="date">December 2026</div>
+</div>
 
-<figure id="f-stack">
-<div class="sv">
+<div class="abs"><i>Abstract</i>—Wi-Fi is the most widely deployed radio on earth, yet it is a poor substrate for ad hoc networking: its MAC is built around an access point, discovery is a scan, a secure link costs fourteen frames and is lost at the first disconnection, and broadcast is an afterthought. OPAL is a link layer (L1/L2) for opportunistic, infrastructure-less communication between mobile devices in the 2.4&nbsp;GHz band. It keeps exactly what Wi-Fi does well for coexistence, its channel access (CSMA/CA and the NAV), and redesigns everything above it around three goals: discover a neighbour within the time of one frame, make links free to create and re-create, and encrypt from the first byte without a handshake. OPAL exposes five services to the layers above: neighbour discovery, unicast data, group data, attribute publication and channel rendezvous. An optional privacy extension adds unlinkable, rotating identities that trusted contacts still recognise instantly. Multi-hop routing, delay-tolerant networking and IP are out of scope; they are built on top.</div>
+<div class="kw"><i>Index Terms</i>—ad hoc networks, opportunistic networking, link layer, neighbour discovery, Wi-Fi coexistence, privacy.</div>
+
+<figure class="wide" id="f-stack">
 <svg viewBox="0 0 680 350" role="img" aria-label="OPAL sits between the upper layers and the radio. It exposes five services through service access points and runs on a minimal 802.11 envelope with Wi-Fi channel access, over either the stock Wi-Fi PHY or a custom waveform.">
 <rect class="bx dash" x="20" y="14" width="640" height="52"/>
 <text x="340" y="36" text-anchor="middle" class="it">Upper layers (out of scope)</text>
 <text x="340" y="55" text-anchor="middle" class="sm">IP adaptation · mesh routing · DTN bundle layer · applications</text>
-<g class="ln">
-<line x1="88" y1="66" x2="88" y2="104"/><line x1="214" y1="66" x2="214" y2="104"/><line x1="340" y1="66" x2="340" y2="104"/><line x1="466" y1="66" x2="466" y2="104"/><line x1="592" y1="66" x2="592" y2="104"/>
-</g>
+<g class="ln"><line x1="88" y1="66" x2="88" y2="104"/><line x1="214" y1="66" x2="214" y2="104"/><line x1="340" y1="66" x2="340" y2="104"/><line x1="466" y1="66" x2="466" y2="104"/><line x1="592" y1="66" x2="592" y2="104"/></g>
 <rect class="bx" x="20" y="104" width="640" height="150" style="stroke-width:1.4"/>
 <text x="151" y="96" text-anchor="middle" class="sm it">service access points</text>
-<g>
-<circle cx="88" cy="104" r="5" class="cf"/><circle cx="214" cy="104" r="5" class="cf"/><circle cx="340" cy="104" r="5" class="cf"/><circle cx="466" cy="104" r="5" class="cf"/><circle cx="592" cy="104" r="5" class="cf"/>
-</g>
-<g class="bx">
-<rect x="30" y="118" width="116" height="62" class="fl"/><rect x="156" y="118" width="116" height="62" class="fl"/><rect x="282" y="118" width="116" height="62" class="fl"/><rect x="408" y="118" width="116" height="62" class="fl"/><rect x="534" y="118" width="116" height="62" class="fl"/>
-</g>
+<text x="529" y="96" text-anchor="middle" class="bd">OPAL (L2)</text>
+<g><circle cx="88" cy="104" r="5" class="cf"/><circle cx="214" cy="104" r="5" class="cf"/><circle cx="340" cy="104" r="5" class="cf"/><circle cx="466" cy="104" r="5" class="cf"/><circle cx="592" cy="104" r="5" class="cf"/></g>
+<g class="bx"><rect x="30" y="118" width="116" height="62" class="fl"/><rect x="156" y="118" width="116" height="62" class="fl"/><rect x="282" y="118" width="116" height="62" class="fl"/><rect x="408" y="118" width="116" height="62" class="fl"/><rect x="534" y="118" width="116" height="62" class="fl"/></g>
 <g text-anchor="middle">
 <text x="88" y="138" class="bd">NDS</text><text x="88" y="155" class="sm">neighbour</text><text x="88" y="169" class="sm">discovery</text>
 <text x="214" y="138" class="bd">UDS</text><text x="214" y="155" class="sm">unicast</text><text x="214" y="169" class="sm">data</text>
@@ -137,9 +134,8 @@ hr{border:0;border-top:.8px solid var(--ink);width:30%;margin:36px auto}
 <text x="225" y="212" text-anchor="middle" class="sm">core: neighbour table · pairwise keys (X25519)</text>
 <text x="225" y="229" text-anchor="middle" class="sm">Trickle timers · channel scheduler · beacon builder</text>
 <rect class="bx dash" x="430" y="192" width="220" height="50"/>
-<text x="540" y="212" text-anchor="middle" class="sm it">optional modules: opportunistic</text>
-<text x="540" y="229" text-anchor="middle" class="sm it">retransmission · key rotation · multi-rx</text>
-<text x="529" y="96" text-anchor="middle" class="bd">OPAL (L2)</text>
+<text x="540" y="212" text-anchor="middle" class="sm it">extensions: privacy (rotating ids)</text>
+<text x="540" y="229" text-anchor="middle" class="sm it">opportunistic retx · multi-recipient</text>
 <rect class="bx fl2" x="20" y="264" width="640" height="34"/>
 <text x="340" y="286" text-anchor="middle">minimal 802.11 envelope · CSMA/CA, NAV — the only part shared with Wi-Fi</text>
 <rect class="bx" x="20" y="308" width="315" height="34"/>
@@ -147,47 +143,16 @@ hr{border:0;border-top:.8px solid var(--ink);width:30%;margin:36px auto}
 <rect class="bx dash" x="345" y="308" width="315" height="34"/>
 <text x="502" y="330" text-anchor="middle" class="sm">L1 v2: custom waveform, raw I/Q, after CTS-to-self</text>
 </svg>
-</div>
-<figcaption>OPAL at a glance. The layer exposes five services through service access points (dots). Everything inside the box is new; the only thing shared with Wi-Fi is the channel-access envelope underneath, which is what keeps OPAL a polite neighbour of every Wi-Fi network in range.</figcaption>
+<figcaption>OPAL at a glance. The layer exposes five services through service access points (dots). Everything inside the box is new; the only thing shared with Wi-Fi is the channel-access envelope underneath, which keeps OPAL a polite neighbour of every Wi-Fi network in range. Extensions (dashed) are optional and interoperate with nodes that lack them.</figcaption>
 </figure>
-
-<nav class="toc" aria-label="Contents">
-<h2 class="nn">Contents</h2>
-<ol>
-<li><b>1</b>&nbsp;<a href="#s-intro">Introduction</a><i></i></li>
-<li><b>2</b>&nbsp;<a href="#s-wifi">Why Wi-Fi is a poor fit for ad hoc</a><i></i></li>
-<li><b>3</b>&nbsp;<a href="#s-principles">Design principles</a><i></i></li>
-<li><b>4</b>&nbsp;<a href="#s-services">Layer services</a><i></i></li>
-<li><b>5</b>&nbsp;<a href="#s-mech">Mechanisms</a><i></i></li>
-<li class="s">5.1&nbsp;<a href="#m-frame">Frame envelope and channel access</a><i></i></li>
-<li class="s">5.2&nbsp;<a href="#m-disc">Discovery</a><i></i></li>
-<li class="s">5.3&nbsp;<a href="#m-keys">Zero-handshake links</a><i></i></li>
-<li class="s">5.4&nbsp;<a href="#m-group">Group data and attributes</a><i></i></li>
-<li class="s">5.5&nbsp;<a href="#m-chan">Channel management</a><i></i></li>
-<li class="s">5.6&nbsp;<a href="#m-ack">Acknowledgements and opportunistic retransmission</a><i></i></li>
-<li><b>6</b>&nbsp;<a href="#s-modules">Optional modules</a><i></i></li>
-<li><b>7</b>&nbsp;<a href="#s-impl">Implementation path</a><i></i></li>
-<li><b>8</b>&nbsp;<a href="#s-open">Evaluation plan and open questions</a><i></i></li>
-<li><b></b><a href="#s-refs">References</a><i></i></li>
-</ol>
-</nav>
 
 <h2 id="s-intro">Introduction</h2>
 <p>Opportunistic networks are made of contacts: two devices come within range, exchange what they can, and part. The value of such a network is bounded by what fits in a contact, and the contact budget is spent first on finding the peer, then on setting up a link, and only then on data. On today's radios the first two items routinely cost hundreds of milliseconds to seconds, which is often longer than the contact itself.</p>
 <p>OPAL is a link layer designed for that regime. It targets a small radio dongle plugged into a phone, an ESP32-S3 in the first implementation, so that every phone can join the network regardless of what its operating system exposes. Being powered by the phone, the dongle can afford to <em>listen continuously</em>, which removes the main reason why existing proximity protocols are slow. OPAL keeps Wi-Fi's channel access so that it shares the 2.4&nbsp;GHz band fairly with every Wi-Fi network around it, and replaces the rest of the MAC with mechanisms built for intermittent, peer-to-peer contacts.</p>
+<p>The idea that a MAC protocol can be written by its users rather than frozen in silicon is not new. Wireless MAC processors [17] showed in 2012 that off-the-shelf Wi-Fi cards could run MAC protocols composed at run time, by replacing the firmware of a commodity chipset with a programmable state machine. What has changed since is the cost of doing so. A microcontroller with a Wi-Fi radio that sends raw 802.11 frames and exposes raw I/Q now costs a few euros, and AI coding agents have made writing and iterating on firmware for undocumented radio hardware tractable for a small team. OPAL is built on these two shifts: a link layer designed from first principles for ad hoc contacts, cheap enough to plug into any phone.</p>
 <p>The scope is strictly L1/L2. OPAL delivers frames to neighbours, one or many; it does not route. Multi-hop forwarding, store-carry-forward (DTN) and an IP adaptation layer are natural clients of OPAL and are deliberately left to the layers above.</p>
 
-<h2 id="s-wifi">Why Wi-Fi is a poor fit for ad hoc</h2>
-<p>None of what follows is a defect of Wi-Fi as an access technology. It is the consequence of optimising for one topology, a station attached to an access point, and then retrofitting peer-to-peer modes onto that design.</p>
-
-<h3>The MAC assumes an infrastructure</h3>
-<p>The basic service set is organised around an access point that beacons, admits stations through authentication and association, and relays their traffic. The original peer-to-peer mode, IBSS, is not exposed by mainstream mobile operating systems and has seen little development. Wi-Fi Direct makes devices peers only until they negotiate a <em>group owner</em>, which then behaves as an access point: the asymmetry returns, along with its single point of failure. 802.11s mesh requires a peering handshake per link and is likewise unavailable on phones. Every path leads back to a stateful, role-based association.</p>
-
-<h3>Discovery is a scan</h3>
-<p>A Wi-Fi station discovers peers by visiting channels: passive scanning listens on each channel long enough to catch a beacon sent every 102.4&nbsp;ms, active scanning probes and waits. Battery-oriented proximity protocols trade latency for energy: Wi-Fi Aware (NAN) concentrates discovery into 16&nbsp;TU windows every 512&nbsp;TU on channel 6 [3], and Apple's AWDL synchronises short availability windows between peers [4]. In both cases two devices meet only when their schedules align, and power-saving devices may skip windows altogether. Figure&nbsp;<a href="#f-disc">2</a> compares the three regimes for a single peer.</p>
-
-<figure id="f-disc">
-<div class="sv">
+<figure class="wide" id="f-disc">
 <svg viewBox="0 0 680 246" data-loop="7" data-poster="100" role="img" aria-label="Time for a newcomer to discover one peer: a passive channel scan finds it after about 550 ms, Wi-Fi Aware at the next discovery window after about 530 ms, OPAL after about 12 ms.">
 <g class="ln th"><line x1="150" y1="214" x2="650" y2="214"/></g>
 <g class="sm" text-anchor="middle">
@@ -201,45 +166,45 @@ hr{border:0;border-top:.8px solid var(--ink);width:30%;margin:36px auto}
 <line class="ln dash th" x1="150" y1="22" x2="150" y2="206"/>
 <text x="154" y="18" class="sm it">peer comes into range</text>
 <text x="14" y="58" class="bd">802.11 scan</text><text x="14" y="74" class="sm it">passive, ~100 ms/channel</text>
-<g class="bx th">
-<rect x="150" y="48" width="48" height="24"/><rect x="200" y="48" width="48" height="24"/><rect x="250" y="48" width="48" height="24"/><rect x="300" y="48" width="48" height="24"/><rect x="350" y="48" width="48" height="24"/><rect x="400" y="48" width="48" height="24" class="fl"/><rect x="450" y="48" width="48" height="24"/><rect x="500" y="48" width="48" height="24"/><rect x="550" y="48" width="48" height="24"/><rect x="600" y="48" width="48" height="24"/>
-</g>
+<g class="bx th"><rect x="150" y="48" width="48" height="24"/><rect x="200" y="48" width="48" height="24"/><rect x="250" y="48" width="48" height="24"/><rect x="300" y="48" width="48" height="24"/><rect x="350" y="48" width="48" height="24"/><rect x="400" y="48" width="48" height="24" class="fl"/><rect x="450" y="48" width="48" height="24"/><rect x="500" y="48" width="48" height="24"/><rect x="550" y="48" width="48" height="24"/><rect x="600" y="48" width="48" height="24"/></g>
 <g class="sm" text-anchor="middle"><text x="174" y="64">ch 1</text><text x="224" y="64">2</text><text x="274" y="64">3</text><text x="324" y="64">4</text><text x="374" y="64">5</text><text x="424" y="64">6</text><text x="474" y="64">7</text><text x="524" y="64">8</text><text x="574" y="64">9</text><text x="624" y="64">10</text></g>
 <g data-op="0:0;42.2:0;42.4:1;100:1"><path d="M425,32 l6,6 l-6,6 l-6,-6 z" class="rf"/><text x="436" y="42" class="sm rf">found · ≈ 550 ms</text></g>
-
 <text x="14" y="118" class="bd">Wi-Fi Aware</text><text x="14" y="134" class="sm it">DW 16 TU / 512 TU</text>
 <line class="ln th" x1="150" y1="120" x2="650" y2="120"/>
 <rect x="150" y="108" width="8" height="24" class="fl2 bx th"/><rect x="412" y="108" width="8" height="24" class="fl2 bx th"/>
 <text x="162" y="104" class="sm it">window just missed</text>
 <g data-op="0:0;40.6:0;40.8:1;100:1"><path d="M416,92 l6,6 l-6,6 l-6,-6 z" class="rf"/><text x="427" y="102" class="sm rf">found · ≈ 530 ms</text></g>
-
 <text x="14" y="178" class="bd">OPAL</text><text x="14" y="194" class="sm it">always listening, ch 6</text>
 <rect x="150" y="168" width="500" height="24" class="fl"/>
 <text x="400" y="184" text-anchor="middle" class="sm it">receiver always on (dongle powered by the phone)</text>
 <g data-op="0:0;0.8:0;1:1;100:1"><path d="M156,152 l6,6 l-6,6 l-6,-6 z" class="rf"/><text x="167" y="162" class="sm rf">found · ≈ 12 ms</text></g>
-
 <line class="ln r" x1="150" y1="26" x2="150" y2="206" data-tr="0:0,0;77:500,0;100:500,0" style="stroke-width:1.4"/>
 </svg>
-</div>
-<figcaption>Time for a newcomer to discover one peer. The scan finds the peer only when it reaches the peer's channel; NAN only at the next discovery window. OPAL nodes listen on a common channel all the time and the newcomer speaks immediately, so discovery costs one frame plus a short random reply delay. Scan dwell time and NAN window alignment are typical values, not measurements. <span class="hint">Click any animated figure to pause it.</span></figcaption>
+<figcaption>Time for a newcomer to discover one peer. The scan finds the peer only when it reaches the peer's channel; NAN only at the next discovery window. OPAL nodes listen on a common channel all the time and the newcomer speaks immediately, so discovery costs one frame plus a short random reply delay. Scan dwell and NAN alignment are typical values, not measurements. <span class="hint">Click an animated figure to pause it.</span></figcaption>
 </figure>
+
+<h2 id="s-wifi">Why Wi-Fi is a poor fit for ad hoc</h2>
+<p>None of what follows is a defect of Wi-Fi as an access technology. It is the consequence of optimising for one topology, a station attached to an access point, and then retrofitting peer-to-peer modes onto that design.</p>
+<h3>The MAC assumes an infrastructure</h3>
+<p>The basic service set is organised around an access point that beacons, admits stations through authentication and association, and relays their traffic. The original peer-to-peer mode, IBSS, is not exposed by mainstream mobile operating systems and has seen little development. Wi-Fi Direct makes devices peers only until they negotiate a <em>group owner</em>, which then behaves as an access point: the asymmetry returns, along with its single point of failure. 802.11s mesh requires a peering handshake per link and is likewise unavailable on phones. Every path leads back to a stateful, role-based association.</p>
+<h3>Discovery is a scan</h3>
+<p>A Wi-Fi station discovers peers by visiting channels: passive scanning listens on each channel long enough to catch a beacon sent every 102.4&nbsp;ms, active scanning probes and waits. Battery-oriented proximity protocols trade latency for energy: Wi-Fi Aware (NAN) concentrates discovery into 16&nbsp;TU windows every 512&nbsp;TU on channel 6 [3], and Apple's AWDL synchronises short availability windows between peers [4]. In both cases two devices meet only when their schedules align, and power-saving devices may skip windows altogether. Figure&nbsp;<a href="#f-disc">2</a> compares the three regimes for a single peer.</p>
+
 
 <h3>A secure link costs fourteen frames, and is lost on disconnection</h3>
 <p>Before the first byte of data, a WPA2-PSK station exchanges probe, authentication, association, the four-way EAPOL handshake and DHCP: fourteen frames and about six round trips, each subject to contention and retries (Figure&nbsp;<a href="#f-ladder">3</a>). WPA3-SAE adds two more. All of this state is bound to the association: when the peers drift apart, it is discarded and the whole sequence starts again at the next contact. MAC address randomisation, which every phone now uses for privacy, makes this worse by presenting a returning device as a stranger.</p>
 
-<figure id="f-ladder">
-<div class="sv">
-<svg viewBox="0 0 680 450" data-loop="10" data-poster="100" role="img" aria-label="Link setup compared: Wi-Fi needs fourteen frames before the first data frame; OPAL sends encrypted data in the frame after the peer's beacon, and needs no setup to reconnect.">
+<figure class="wide" id="f-ladder">
+<svg viewBox="0 0 680 396" data-loop="10" data-poster="100" role="img" aria-label="Link setup compared: Wi-Fi needs fourteen frames before the first data frame; OPAL sends encrypted data in the frame after the peer's beacon, and needs no setup to reconnect.">
 <text x="180" y="18" text-anchor="middle" class="bd">Wi-Fi (WPA2-PSK)</text>
 <text x="520" y="18" text-anchor="middle" class="bd">OPAL</text>
 <g text-anchor="middle" class="sm"><text x="70" y="36">A</text><text x="290" y="36">B</text><text x="410" y="36">A</text><text x="630" y="36">B</text></g>
-<g class="ln th"><line x1="70" y1="42" x2="70" y2="418"/><line x1="290" y1="42" x2="290" y2="418"/><line x1="410" y1="42" x2="410" y2="418"/><line x1="630" y1="42" x2="630" y2="418"/></g>
-<line class="ln th" x1="350" y1="10" x2="350" y2="440" style="stroke-dasharray:1 3"/>
+<g class="ln th"><line x1="70" y1="42" x2="70" y2="372"/><line x1="290" y1="42" x2="290" y2="372"/><line x1="410" y1="42" x2="410" y2="372"/><line x1="630" y1="42" x2="630" y2="372"/></g>
+<line class="ln th" x1="350" y1="10" x2="350" y2="392" style="stroke-dasharray:1 3"/>
 <g id="ladder"></g>
-<text x="180" y="442" text-anchor="middle" class="sm it">first data: frame 15, ≈ 6 round trips</text>
-<text x="520" y="442" text-anchor="middle" class="sm it">first data: frame 2 (frame 1 if the beacon was heard earlier)</text>
+<text x="180" y="388" text-anchor="middle" class="sm it">first data: frame 15, ≈ 6 round trips</text>
+<text x="520" y="388" text-anchor="middle" class="sm it">first data: frame 2 (frame 1 if the beacon was heard earlier)</text>
 </svg>
-</div>
 <figcaption>Link setup. On the left, the frames a WPA2-PSK station exchanges before its first data frame. On the right, OPAL: the peer's public key arrives in a beacon, both sides derive the same pairwise key locally, and the first frame sent is already encrypted data. Reconnecting after a loss costs nothing, because the link is cached state, not a session.</figcaption>
 </figure>
 
@@ -247,8 +212,9 @@ hr{border:0;border-top:.8px solid var(--ink);width:30%;margin:36px auto}
 <p>Group-addressed 802.11 frames are sent at a basic rate, without acknowledgement, retransmission or rate adaptation, and are held until the next DTIM when any receiver is in power save. Yet in a mesh the most common traffic is precisely the kind that interests every neighbour: presence, position, neighbour counts, service announcements. Wi-Fi forces a choice between unreliable broadcast and one unicast per neighbour, each with its own contention.</p>
 
 <h3>Summary</h3>
-<div class="tw">
-<table class="stack">
+<p>Table&nbsp;<a href="#t-sum">1</a> sums up the gap between what ad hoc contacts need and what Wi-Fi offers.</p>
+<div class="tw" id="t-sum">
+<table>
 <caption>What ad hoc contacts need, what Wi-Fi offers, and what OPAL does instead.</caption>
 <thead><tr><th>Need</th><th>Wi-Fi</th><th>OPAL</th></tr></thead>
 <tbody>
@@ -257,7 +223,7 @@ hr{border:0;border-top:.8px solid var(--ink);width:30%;margin:36px auto}
 <tr><td>Re-create it after a loss</td><td>Full setup again</td><td>Free: the link is cached state</td></tr>
 <tr><td>Reach all neighbours</td><td>Lowest-rate, unacknowledged broadcast</td><td>Attributes in beacons, rate set by the weakest intended receiver, selectable reliability</td></tr>
 <tr><td>Escape a crowded channel</td><td>Re-associate elsewhere</td><td>Leased pairwise rendezvous and cluster channels</td></tr>
-<tr><td>Peer symmetry</td><td>Group owner or AP elected</td><td>No roles at L2</td></tr>
+<tr><td>Privacy across encounters</td><td>Random MAC, but a returning device is a stranger</td><td>Rotating identities that trusted contacts still recognise (extension)</td></tr>
 </tbody>
 </table>
 </div>
@@ -268,86 +234,72 @@ hr{border:0;border-top:.8px solid var(--ink);width:30%;margin:36px auto}
 <div class="env"><b>P3 — Discovery is the first-class operation.</b> Every design choice is judged first by its effect on time-to-discovery, then on time-to-first-byte. The dongle is powered by the phone, so the receiver stays on.</div>
 <div class="env"><b>P4 — A link is cached state, not a session.</b> Creating a link costs no frame and losing one costs nothing; re-meeting a peer resumes where the last contact ended.</div>
 <div class="env"><b>P5 — Secure by default, without a handshake.</b> Unicast is always encrypted under a pairwise key derived non-interactively; addresses are bound to keys.</div>
-<div class="env"><b>P6 — A small core and optional modules.</b> The core is what every node must implement to interoperate. Opportunistic retransmission, key rotation and multi-recipient frames are negotiated capabilities.</div>
+<div class="env"><b>P6 — A small core and seamless extensions.</b> The core is what every node must implement to interoperate. Privacy, opportunistic retransmission and multi-recipient frames are extensions: a node that lacks one still interoperates with a node that has it, without negotiation.</div>
 
 <h2 id="s-services">Layer services</h2>
-<p>OPAL offers five services to the layer above. Each is described by its primitives, in the request / confirm / indication style of IEEE link-layer specifications. Addresses are 48-bit and self-certifying (Section&nbsp;<a href="#m-keys">5.3</a>), so an upper layer can bridge OPAL to Ethernet or IP without translation.</p>
-
-<div class="svc" id="svc-nds"><b>Service 1 — Neighbour Discovery (NDS).</b> Maintains the neighbour table: for each neighbour its address, public key, link-quality estimate, last-heard time, current channel or absence lease, and published attributes. Target: mutual discovery within one minimum beacon interval of the newcomer when both nodes are on the social channel.
+<p>OPAL offers five services to the layer above. Each is described by its primitives, in the request / confirm / indication style of IEEE link-layer specifications. Addresses are 48-bit and bound to keys (Section&nbsp;<a href="#m-keys">5.3</a>), so an upper layer can bridge OPAL to Ethernet or IP without translation.</p>
+<div class="svc" id="svc-nds"><b>Service 1 — Neighbour Discovery (NDS).</b> Maintains the neighbour table: for each neighbour its address, public key, link-quality estimate, last-heard time, current channel or absence lease, published attributes and, with the privacy extension, whether it is a recognised contact. Target: mutual discovery within one minimum beacon interval of the newcomer when both nodes are on the social channel.
 <ul>
-<li><span class="tt">OPAL-NEIGHBOUR.indication</span>(addr, event ∈ {new, updated, away, lost}, quality)</li>
+<li><span class="tt">OPAL-NEIGHBOUR.indication</span>(addr, event ∈ {new, updated, away, lost}, quality, contact)</li>
 <li><span class="tt">OPAL-NEIGHBOUR.query</span>() → neighbour table</li>
-<li><span class="tt">OPAL-DISCOVERY.set</span>(profile) — beacon aggressiveness (\(I_{\min}\), \(I_{\max}\), redundancy \(k\))</li>
+<li><span class="tt">OPAL-DISCOVERY.set</span>(profile) — beacon aggressiveness (\(I_{\min}\), \(I_{\max}\), \(k\), \(\Delta\))</li>
 </ul></div>
-
 <div class="svc" id="svc-uds"><b>Service 2 — Unicast Data (UDS).</b> Delivers a frame to one neighbour, encrypted and authenticated under the pairwise key, from the very first frame. Reliability is chosen per frame.
 <ul>
 <li><span class="tt">OPAL-UNITDATA.request</span>(dst, payload, reliability ∈ {best-effort, acknowledged}, priority)</li>
 <li><span class="tt">OPAL-UNITDATA.confirm</span>(status, attempts)</li>
 <li><span class="tt">OPAL-UNITDATA.indication</span>(src, payload, quality)</li>
 </ul></div>
-
 <div class="svc" id="svc-gds"><b>Service 3 — Group Data (GDS).</b> Delivers a frame to every neighbour in range (public) or to the members of a group sharing a group key, in a single channel access.
 <ul>
 <li><span class="tt">OPAL-GROUPDATA.request</span>(group ∈ {public, G}, payload, reliability ∈ {none, NACK, leader})</li>
 <li><span class="tt">OPAL-GROUPDATA.indication</span>(src, group, payload)</li>
 </ul></div>
-
 <div class="svc" id="svc-aps"><b>Service 4 — Attribute Publication (APS).</b> Small, frequently refreshed key–value state (neighbour count, position, capabilities, offered services) that rides on beacons at no extra channel access.
 <ul>
 <li><span class="tt">OPAL-ATTR.publish</span>(type, value, scope ∈ {public, G}, lifetime)</li>
 <li><span class="tt">OPAL-ATTR.indication</span>(src, type, value)</li>
 </ul></div>
-
 <div class="svc" id="svc-crs"><b>Service 5 — Channel Rendezvous (CRS).</b> Lets an upper layer state an intent (a bulk transfer, a long-lived group) and lets OPAL move the parties to a better channel for a bounded lease, without losing discoverability.
 <ul>
 <li><span class="tt">OPAL-RENDEZVOUS.request</span>(peers, expected volume)</li>
 <li><span class="tt">OPAL-RENDEZVOUS.confirm</span>(channel, lease)</li>
 <li><span class="tt">OPAL-CHANNEL.indication</span>(state, channel, lease)</li>
 </ul></div>
-
-<p>Security is not a sixth service but a property of all five: unicast and group traffic are always authenticated and encrypted, and only data explicitly published with public scope travels in clear. Binding an OPAL address to a long-term identity (a person, a contact) is an upper-layer decision, made inside the encrypted link.</p>
+<p>Security is not a sixth service but a property of all five: unicast and group traffic are always authenticated and encrypted, and only data explicitly published with public scope travels in clear. Binding an OPAL address to a long-term identity (a person, a contact) is an upper-layer decision, made inside the encrypted link; the privacy extension (Section&nbsp;<a href="#s-priv">6</a>) gives that layer a way to recognise contacts across rotations.</p>
 
 <h2 id="s-mech">Mechanisms</h2>
-
 <h3 id="m-frame">Frame envelope and channel access</h3>
-<p>OPAL frames are 802.11 frames on the outside: a standard PHY preamble, a MAC header whose Duration field is honoured by every Wi-Fi station that decodes it, and a valid FCS. In the first implementation the envelope is a vendor-specific action frame, the same container ESP-NOW uses. Channel access is plain DCF: DIFS, binary exponential backoff, NAV. A Wi-Fi station that hears an OPAL frame defers exactly as it would for any other frame, and OPAL defers to Wi-Fi in return. Without a parseable header, Wi-Fi would detect OPAL only by energy, at a threshold some 20&nbsp;dB higher than preamble detection, and coexistence would become unfair in both directions.</p>
+<p>OPAL frames are 802.11 frames on the outside: a standard PHY preamble, a MAC header whose Duration field is honoured by every Wi-Fi station that decodes it, and a valid FCS. In the first implementation the envelope is a vendor-specific action frame, the same container ESP-NOW uses [5]. Channel access is plain DCF: DIFS, binary exponential backoff, NAV. A Wi-Fi station that hears an OPAL frame defers exactly as it would for any other frame, and OPAL defers to Wi-Fi in return. Without a parseable header, Wi-Fi would detect OPAL only by energy, at a threshold some 20&nbsp;dB higher than preamble detection, and coexistence would become unfair in both directions.</p>
 
-<figure id="f-frame">
-<div class="sv">
-<svg viewBox="0 0 680 222" role="img" aria-label="OPAL frame format: a standard 802.11 envelope whose payload carries the OPAL header, sender key or key id, sequence number, attributes, ciphertext and authentication tag.">
+<figure class="wide" id="f-frame">
+<svg viewBox="0 0 680 222" role="img" aria-label="OPAL frame format: a standard 802.11 envelope whose payload carries the OPAL header, sender key or link key id, sequence number, attributes, ciphertext and authentication tag.">
 <text x="8" y="20" class="sm it">802.11 envelope (parsed by every Wi-Fi station)</text>
-<g class="bx">
-<rect x="8" y="30" width="80" height="34" class="fl"/><rect x="88" y="30" width="48" height="34"/><rect x="136" y="30" width="52" height="34" class="fl2"/><rect x="188" y="30" width="56" height="34"/><rect x="244" y="30" width="56" height="34"/><rect x="300" y="30" width="56" height="34"/><rect x="356" y="30" width="44" height="34"/><rect x="400" y="30" width="228" height="34" class="fl"/><rect x="628" y="30" width="44" height="34"/>
-</g>
+<g class="bx"><rect x="8" y="30" width="80" height="34" class="fl"/><rect x="88" y="30" width="48" height="34"/><rect x="136" y="30" width="52" height="34" class="fl2"/><rect x="188" y="30" width="56" height="34"/><rect x="244" y="30" width="56" height="34"/><rect x="300" y="30" width="56" height="34"/><rect x="356" y="30" width="44" height="34"/><rect x="400" y="30" width="228" height="34" class="fl"/><rect x="628" y="30" width="44" height="34"/></g>
 <g text-anchor="middle" class="sm">
 <text x="48" y="51">preamble</text><text x="112" y="51">FC</text><text x="162" y="51" class="rf bd">Dur</text><text x="216" y="51">A1</text><text x="272" y="51">A2</text><text x="328" y="51">A3</text><text x="378" y="51">Seq</text><text x="514" y="51" class="bd">OPAL payload</text><text x="650" y="51">FCS</text>
 <text x="112" y="80">2</text><text x="162" y="80">2</text><text x="216" y="80">6</text><text x="272" y="80">6</text><text x="328" y="80">6</text><text x="378" y="80">2</text><text x="514" y="80">var.</text><text x="650" y="80">4</text>
 </g>
 <text x="162" y="96" text-anchor="middle" class="sm rf it">sets the NAV</text>
 <g class="ln dot"><line x1="400" y1="86" x2="8" y2="140"/><line x1="628" y1="86" x2="656" y2="140"/></g>
-<g class="bx">
-<rect x="8" y="140" width="64" height="34"/><rect x="72" y="140" width="52" height="34"/><rect x="124" y="140" width="120" height="34" class="fl"/><rect x="244" y="140" width="60" height="34"/><rect x="304" y="140" width="140" height="34" class="fl"/><rect x="444" y="140" width="140" height="34" class="fl2"/><rect x="584" y="140" width="72" height="34"/>
-</g>
+<g class="bx"><rect x="8" y="140" width="64" height="34"/><rect x="72" y="140" width="52" height="34"/><rect x="124" y="140" width="120" height="34" class="fl"/><rect x="244" y="140" width="60" height="34"/><rect x="304" y="140" width="140" height="34" class="fl"/><rect x="444" y="140" width="140" height="34" class="fl2"/><rect x="584" y="140" width="72" height="34"/></g>
 <g text-anchor="middle" class="sm">
-<text x="40" y="161">ver · type</text><text x="98" y="161">flags</text><text x="184" y="161">sender key</text><text x="274" y="161">seq</text><text x="374" y="161">TLV attributes</text><text x="514" y="161">ciphertext</text><text x="620" y="161">AEAD tag</text>
-<text x="40" y="190">1</text><text x="98" y="190">1</text><text x="184" y="190">32 (beacon) · 4 (key id)</text><text x="274" y="190">4</text><text x="374" y="190">var., clear</text><text x="514" y="190">var.</text><text x="620" y="190">8–16</text>
+<text x="40" y="161">ver · type</text><text x="98" y="161">flags · prio</text><text x="184" y="161">key / link id</text><text x="274" y="161">seq</text><text x="374" y="161">TLV attributes</text><text x="514" y="161">ciphertext</text><text x="620" y="161">AEAD tag</text>
+<text x="40" y="190">1</text><text x="98" y="190">2</text><text x="184" y="190">32 (beacon) · 4 (data)</text><text x="274" y="190">4</text><text x="374" y="190">var., clear</text><text x="514" y="190">var.</text><text x="620" y="190">8–16</text>
 </g>
 <text x="8" y="214" class="sm it">field sizes in bytes; indicative</text>
 </svg>
-</div>
-<figcaption>Indicative frame format. The outer envelope is ordinary 802.11, so every Wi-Fi station sets its NAV from the Duration field. Inside, a beacon carries the sender's full 32-byte public key; data frames carry a 4-byte key identifier once the peers know each other. Public attributes travel in clear; everything else is ciphertext.</figcaption>
+<figcaption>Indicative frame format. The outer envelope is ordinary 802.11, so every Wi-Fi station sets its NAV from the Duration field. Inside, a beacon carries the sender's full 32-byte public key and a random priority byte; data frames carry a 4-byte identifier specific to the link (Section&nbsp;5.3). Public attributes travel in clear; everything else is ciphertext.</figcaption>
 </figure>
 
 <h3 id="m-disc">Discovery</h3>
 <p>Discovery rests on four rules.</p>
 <div class="env"><b>Rendezvous on one social channel.</b> All nodes listen on a common channel (channel 6 by default) whenever they are not on a lease elsewhere. Two nodes in range therefore never need to search for each other.</div>
-<div class="env"><b>Every frame is a beacon.</b> Every OPAL frame identifies its sender (full key or key identifier) and carries its attribute-set version. Overhearing any frame, data or control, is a discovery; there is no separate discovery phase.</div>
+<div class="env"><b>Every frame is a beacon.</b> Every OPAL frame identifies its sender (full key or link identifier) and carries its attribute-set version. Overhearing any frame, data or control, is a discovery; there is no separate discovery phase.</div>
 <div class="env"><b>The newcomer speaks first, and is answered at once.</b> A node whose neighbourhood has just changed (boot, arrival, return from another channel) resets its beacon timer to \(I_{\min}\). A node that hears an unknown sender replies with its own beacon after a short random delay, so that mutual discovery completes in two frames, as in Figure&nbsp;<a href="#f-trickle">5</a>.</div>
-<div class="env"><b>Trickle governs the steady state.</b> Beacon intervals follow Trickle [1]: the interval doubles from \(I_{\min}\) up to \(I_{\max}\) while the neighbourhood is stable, and a node suppresses its beacon when it has already heard \(k\) consistent ones in the current interval. An inconsistency (new neighbour, lost neighbour, attribute version change) resets the interval to \(I_{\min}\). Suppression makes the beacon load grow sublinearly with density.</div>
+<div class="env"><b>Trickle governs the steady state.</b> Beacon intervals follow Trickle [1]: the interval doubles from \(I_{\min}\) up to \(I_{\max}\) while the neighbourhood is stable, and a node suppresses its beacon when it has already heard \(k\) consistent ones in the current interval. Suppression makes the beacon load grow sublinearly with density. Following Whisper [14], the neighbourhood is <em>inconsistent</em> only when the neighbour set differs from the previous interval by more than \(\Delta\) nodes, or when an attribute version changes; one node flickering at the edge of range then does not keep every timer at \(I_{\min}\).</div>
 
-<figure id="f-trickle">
-<div class="sv">
+<figure class="wide" id="f-trickle">
 <svg viewBox="0 0 680 262" data-loop="8" data-poster="100" role="img" aria-label="Node A beacons rarely while its neighbourhood is stable. Node B arrives and beacons at once; A replies within a few milliseconds; both then beacon at the minimum interval and back off by doubling.">
 <g class="ln th"><line x1="120" y1="226" x2="660" y2="226"/></g>
 <g class="sm" text-anchor="middle">
@@ -367,7 +319,6 @@ hr{border:0;border-top:.8px solid var(--ink);width:30%;margin:36px auto}
 <g data-op="0:0;19.4:0;19.6:1;100:1"><line class="ln r" x1="244" y1="190" x2="244" y2="104" marker-end="url(#ahr)" style="stroke-width:1.4"/></g>
 <g data-op="0:0;19.9:0;20.1:1;100:1"><line class="ln r" x1="249" y1="100" x2="249" y2="186" marker-end="url(#ahr)" style="stroke-width:1.4"/></g>
 <g data-op="0:0;20.6:0;21:1;100:1"><text x="256" y="148" class="sm rf">beacon(P<tspan baseline-shift="sub" font-size="8.5">B</tspan>), then reply(P<tspan baseline-shift="sub" font-size="8.5">A</tspan>):</text><text x="256" y="162" class="sm rf">mutual discovery ≈ 15 ms</text></g>
-<g class="k">
 <g data-op="0:0;24.6:0;24.8:1;100:1"><line class="ln" x1="268" y1="84" x2="268" y2="100" style="stroke-width:2"/></g>
 <g data-op="0:0;33.6:0;33.8:1;100:1"><line class="ln" x1="322" y1="84" x2="322" y2="100" style="stroke-width:2"/></g>
 <g data-op="0:0;53.1:0;53.3:1;100:1"><line class="ln" x1="419" y1="84" x2="419" y2="100" style="stroke-width:2"/></g>
@@ -376,24 +327,21 @@ hr{border:0;border-top:.8px solid var(--ink);width:30%;margin:36px auto}
 <g data-op="0:0;35.7:0;35.9:1;100:1"><line class="ln" x1="338" y1="174" x2="338" y2="190" style="stroke-width:2"/></g>
 <g data-op="0:0;54.8:0;55:1;100:1"><line class="ln" x1="454" y1="174" x2="454" y2="190" style="stroke-width:2"/></g>
 <g data-op="0:0;80.2:0;80.4:1;100:1"><line class="ln" x1="575" y1="174" x2="575" y2="190" style="stroke-width:2"/></g>
-</g>
 <g class="sm" text-anchor="middle" data-op="0:0;56:0;58:1;100:1">
 <text x="295" y="120">I<tspan baseline-shift="sub" font-size="8.5">min</tspan></text><text x="370" y="120">2I<tspan baseline-shift="sub" font-size="8.5">min</tspan></text><text x="510" y="120">4I<tspan baseline-shift="sub" font-size="8.5">min</tspan></text>
 </g>
 <line class="ln r" x1="120" y1="40" x2="120" y2="210" data-tr="0:0,0;85:540,0;100:540,0" style="stroke-width:1.4"/>
 </svg>
-</div>
 <figcaption>Discovery and Trickle. Node A has had a stable neighbourhood and beacons only every \(I_{\max}\). Newcomer B beacons as soon as it arrives; A hears an unknown key and replies after a short random delay. Both reset to \(I_{\min}\) and back off by doubling. Discovery latency is set by the newcomer's first frame, not by the settled node's slow timer. Timings are illustrative.</figcaption>
 </figure>
 
 <p>The cost of beaconing is easy to bound. An OFDM frame at 6&nbsp;Mb/s with an \(L\)-byte MPDU occupies</p>
-$$T_{6} = 20\,\mu\text{s} + 4\,\mu\text{s}\cdot\left\lceil \frac{16 + 8L + 6}{24} \right\rceil,$$
-<p>so an 88-byte beacon (24-byte header, 32-byte key, a few attributes, FCS) takes 144&nbsp;µs, against 896&nbsp;µs at 1&nbsp;Mb/s DSSS with a long preamble. Table&nbsp;<a href="#t-air">2</a> gives the resulting load before Trickle suppression; DIFS and backoff add roughly 0.1&nbsp;ms per channel access.</p>
-
+<div class="eq">$$T_{6} = 20\,\mu\text{s} + 4\,\mu\text{s}\left\lceil \frac{22 + 8L}{24} \right\rceil,$$</div>
+<p class="noind">so an 88-byte beacon (24-byte header, 32-byte key, a few attributes, FCS) takes 144&nbsp;µs, against 896&nbsp;µs at 1&nbsp;Mb/s DSSS with a long preamble. Table&nbsp;<a href="#t-air">2</a> gives the load before suppression; DIFS and backoff add roughly 0.1&nbsp;ms per access.</p>
 <div class="tw" id="t-air">
 <table>
 <caption>Airtime of an 88-byte beacon every 100 ms, without suppression.</caption>
-<thead><tr><th>Beacon rate</th><th class="n">Frame time</th><th class="n">1 node</th><th class="n">50 nodes</th></tr></thead>
+<thead><tr><th>Rate</th><th class="n">Frame</th><th class="n">1 node</th><th class="n">50 nodes</th></tr></thead>
 <tbody>
 <tr><td>6 Mb/s OFDM</td><td class="n">144 µs</td><td class="n">0.14 %</td><td class="n">7.2 %</td></tr>
 <tr><td>1 Mb/s DSSS</td><td class="n">896 µs</td><td class="n">0.90 %</td><td class="n">45 %</td></tr>
@@ -404,78 +352,70 @@ $$T_{6} = 20\,\mu\text{s} + 4\,\mu\text{s}\cdot\left\lceil \frac{16 + 8L + 6}{24
 
 <h3 id="m-keys">Zero-handshake links</h3>
 <p>Each node holds an X25519 key pair \((s_A, P_A)\) [6]. Its OPAL address is derived from its public key,</p>
-$$\mathrm{addr}(A) = \mathrm{trunc}_{48}\big(H(P_A)\big),$$
-<p>so an address cannot be claimed without the matching private key. When A learns \(P_B\) from any beacon of B, it derives the pairwise key without sending anything:</p>
-$$K_{AB} = \mathrm{HKDF}\Big(\mathrm{X25519}(s_A, P_B),\; \min(P_A,P_B)\,\|\,\max(P_A,P_B)\Big),$$
-<p>and B obtains the same \(K_{AB}\) from \(P_A\) [7]. Frames are protected with an AEAD (AES-CCM, hardware-accelerated on the target) under the nonce \(n = \mathrm{seq}\,\|\,\mathrm{dir}\), where seq is a per-direction 32-bit counter. A receiver keeps a sliding replay window per neighbour. The link is the tuple \((K_{AB}, \mathrm{seq}_{\to}, \mathrm{seq}_{\leftarrow})\) in a cache keyed by address: creating it costs no frame, and re-meeting the peer resumes it.</p>
-<p>The construction is purely static–static, the <em>ss</em> pattern of the Noise framework [8], and its limits must be stated. It gives no forward secrecy: compromise of \(s_A\) exposes past traffic recorded under \(K_{AB}\). It is open to key-compromise impersonation. Both are addressed by the key-rotation module, which renews \((s_A,P_A)\) together with the randomised MAC address, so that the key cannot be used to link successive MAC addresses either. A stronger variant would add a per-frame ephemeral key for the first frame of a contact (Noise one-way patterns), buying sender forward secrecy for 32 bytes. Finally, the key authenticates an address, not a person: identity binding (trust on first use, out-of-band verification, signed credentials) happens above OPAL, inside the encrypted link.</p>
+<div class="eq">$$\mathrm{addr}(A) = \mathrm{trunc}_{48}\big(H(P_A)\big),$$</div>
+<p class="noind">so an address cannot be claimed without the matching private key. When A learns \(P_B\) from any beacon of B, it derives the pairwise key without sending anything,</p>
+<div class="eq">$$K_{AB} = \mathrm{HKDF}\big(\mathrm{X25519}(s_A, P_B),\; P_\wedge \,\|\, P_\vee\big),$$</div>
+<p class="noind">where \(P_\wedge\) and \(P_\vee\) are the smaller and larger of the two public keys; B obtains the same \(K_{AB}\) from \(P_A\) [7]. Frames are protected with an AEAD (AES-CCM, hardware-accelerated on the target) under the nonce \(n = \mathrm{seq}\,\|\,\mathrm{dir}\), where seq is a per-direction 32-bit counter, and a receiver keeps a sliding replay window per neighbour.</p>
+<p>Data frames do not repeat the 32-byte key. They carry a link identifier</p>
+<div class="eq">$$\mathrm{lid}_{AB} = \mathrm{trunc}_{32}\big(H(K_{AB} \,\|\, \texttt{"lid"})\big),$$</div>
+<p class="noind">which both ends compute and look up in a table. Because it is derived from the pairwise key, as Whisper's private encounter tokens are [14], the identifier differs for every neighbour: an observer cannot tell that frames sent to two different neighbours come from the same node. The link is the tuple \((K_{AB}, \mathrm{seq}_{\to}, \mathrm{seq}_{\leftarrow})\) cached by address: creating it costs no frame, and re-meeting the peer resumes it.</p>
+<p>The construction is purely static–static, the <em>ss</em> pattern of the Noise framework [8], and its limits must be stated. In the core protocol a node's key is long-lived, so its beacons identify it over time, and compromise of \(s_A\) exposes past traffic. Both are addressed by the privacy extension of Section&nbsp;<a href="#s-priv">6</a>. Finally, the key authenticates an address, not a person: identity binding happens above OPAL, inside the encrypted link.</p>
 
 <h3 id="m-group">Group data and attributes</h3>
 <p><em>Attributes.</em> Small public or group-scoped state rides on beacons as TLVs. Each beacon carries an attribute-set version; a receiver that sees a new version takes the full set from the next beacon, or asks for it. A version change is an inconsistency in Trickle's sense, so changes propagate fast and stable state costs almost nothing.</p>
-<p><em>Group frames.</em> A group frame is sent once and received by every neighbour in range. Public frames are in clear, optionally signed; group frames are encrypted under a group key \(K_G\) whose distribution is an upper-layer matter. Because OPAL knows the link quality of every neighbour, the sender picks the highest rate that the weakest <em>intended</em> receiver can decode, instead of falling back to the lowest basic rate. Reliability is chosen per frame among three levels: none, for periodic state that refreshes itself; NACK, where receivers report only what is missing; and leader-based, where one designated receiver acknowledges, as in 802.11aa [9].</p>
-<p><em>Multi-recipient frames</em> (optional module). A single frame carries several segments \(\langle \mathrm{kid}_i, \ell_i, \mathrm{AEAD}_{K_{A,i}}(m_i)\rangle\), each for a different neighbour under its own pairwise key. Small messages to \(N\) neighbours then cost one channel access instead of \(N\). Segments are not acknowledged by hardware; a receiver acknowledges in its next frame to the sender.</p>
+<p><em>Group frames.</em> A group frame is sent once and received by every neighbour in range. Public frames are in clear, optionally signed; group frames are encrypted under a group key \(K_G\) whose distribution is an upper-layer matter. Because OPAL knows the link quality of every neighbour, the sender picks the highest rate that the weakest <em>intended</em> receiver can decode, instead of the lowest basic rate. Reliability is chosen per frame among three levels: none, for periodic state that refreshes itself; NACK, where receivers report only what is missing; and leader-based, where one designated receiver acknowledges, as in 802.11aa [9].</p>
+<p><em>Multi-recipient frames</em> (extension). A single frame carries several segments \(\langle \mathrm{lid}_i, \ell_i, \mathrm{AEAD}_{K_{A,i}}(m_i)\rangle\), each for a different neighbour under its own pairwise key. Small messages to \(N\) neighbours then cost one channel access instead of \(N\). Segments are not acknowledged by hardware; a receiver acknowledges in its next frame to the sender. A node without the extension skips segments whose identifier it does not know.</p>
 
 <h3 id="m-chan">Channel management</h3>
 <p>The social channel is a meeting place, not a workplace. Nodes discover each other, agree on rendezvous and exchange small frames there; anything large or long-lived moves elsewhere. When only two nodes share the social channel and it is quiet, they simply stay.</p>
 <div class="env"><b>Migration rule.</b> A transfer of expected airtime \(T_x\) is moved off the social channel when</div>
-$$T_x > \theta_T \quad\lor\quad \rho_6 > \theta_\rho,$$
-<p>where \(\rho_6\) is the measured busy ratio of the social channel. Proposed defaults are \(\theta_T = 50\) ms and \(\theta_\rho = 30\%\); the specification fixes the rendezvous protocol and leaves the thresholds to implementations.</p>
+<div class="eq">$$T_x > \theta_T \quad\lor\quad \rho_6 > \theta_\rho,$$</div>
+<p class="noind">where \(\rho_6\) is the measured busy ratio of the social channel. Proposed defaults are \(\theta_T = 50\)&nbsp;ms and \(\theta_\rho = 30\%\); the specification fixes the rendezvous protocol and leaves the thresholds to implementations.</p>
 <div class="env"><b>Shared channel sensing.</b> Measuring another channel means leaving the social one. Each node therefore samples a single other channel, briefly and rarely, and publishes a channel-quality vector as an attribute. The neighbourhood collectively keeps a fresh occupancy map of all channels while every node stays almost entirely on the social channel.</div>
+<div class="env"><b>Tie-breaking.</b> As in Whisper [14], every beacon carries a random <em>priority</em> byte, redrawn periodically. When two nodes could take the same initiative at once (proposing a rendezvous, standing as ambassador), the higher priority acts and the other waits; equal values fall back to the address.</div>
 <div class="env"><b>Pairwise rendezvous.</b> A bulk transfer between two nodes proceeds as follows.</div>
 <ol class="steps">
 <li>A sends B a unicast <em>rendezvous</em> request on the social channel: target channel, switch time, lease duration.</li>
 <li>B accepts. Each node's last beacon on the social channel announces <em>away until T, on channel c</em>, so neighbours hold their frames instead of losing them.</li>
 <li>Both switch, transfer at full rate, and return when done or when the lease expires. The lease is the safety net: if one side vanishes, the other comes back on its own.</li>
 </ol>
-<p><em>Clusters.</em> When several nodes exchange heavily, they form a cluster on a separate channel. A cluster that leaves the social channel must not become invisible, and it must not be possible for one node to make it invisible. OPAL combines an <em>ambassador</em> with independent <em>member visits</em> (Figure&nbsp;<a href="#f-cluster">6</a>).</p>
+<p><em>Clusters.</em> When several nodes exchange heavily, they form a cluster on a separate channel. A cluster that leaves the social channel must not become invisible, and no single node must be able to make it invisible. OPAL combines an <em>ambassador</em> with independent <em>member visits</em> (Figure&nbsp;<a href="#f-cluster">6</a>).</p>
 <div class="env"><b>Ambassador.</b> One member, rotating, stays on the social channel and beacons on behalf of the cluster: its channel, members and their public keys. A newcomer learns the whole cluster from one beacon and can pre-derive every pairwise key, arriving on the cluster channel with 0-RTT links.</div>
-<div class="env"><b>Member visits.</b> Every member also returns to the social channel at random phases and beacons itself. Discovery of each member therefore never depends on the ambassador: if the ambassador lies or stays silent, discovery degrades to the visit interval instead of failing. Visits double as audits: a member that hears on the social channel a node the ambassador did not report flags an inconsistency, shortens its interval and triggers a rotation.</div>
+<div class="env"><b>Member visits.</b> Every member also returns to the social channel at random phases and beacons itself. Discovery of each member never depends on the ambassador: if the ambassador lies or stays silent, discovery degrades to the visit interval instead of failing. Visits double as audits: a member that hears on the social channel a node the ambassador did not report flags an inconsistency, shortens its interval and triggers a rotation.</div>
 <p>Visit intervals adapt to density and dynamics. With \(N\) members visiting at independent uniform phases over an interval \(I\), the expected wait until the next visit is \(I/(N+1)\). Fixing a target ambassador-independent latency \(L^\star\) gives</p>
-$$I = \mathrm{clamp}\big((N+1)\,L^\star,\; I_{\min},\; I_{\max}\big),$$
-<p>so the cluster as a whole visits about once every \(L^\star\) whatever its size, and each member's cost falls as \(1/N\). On top of this density rule, Trickle handles dynamics: any inconsistency (a new node heard on the social channel, a departure, a membership change, an ambassador report contradicted by a visit) resets \(I\) to \(I_{\min}\); in a calm network the interval doubles towards \(I_{\max}\). Small, stable clusters are rarely seen on the social channel; busy, changing ones are present almost continuously.</p>
+<div class="eq">$$I = \mathrm{clamp}\big((N+1)\,L^\star,\; I_{\min},\; I_{\max}\big),$$</div>
+<p class="noind">so the cluster as a whole visits about once every \(L^\star\) whatever its size, and each member's cost falls as \(1/N\). On top of this density rule, Trickle handles dynamics: any inconsistency (a new node on the social channel, a departure, a membership change, an ambassador report contradicted by a visit) resets \(I\) to \(I_{\min}\); in a calm network it doubles towards \(I_{\max}\). Small, stable clusters are rarely seen on the social channel; busy, changing ones are present almost continuously.</p>
 
-<figure id="f-cluster">
-<div class="sv">
+<figure class="wide" id="f-cluster">
 <svg viewBox="0 0 680 300" data-loop="12" data-poster="50" role="img" aria-label="A cluster works on channel 11 while its ambassador stays on channel 6. Members visit channel 6 in turn. A newcomer learns the cluster from the ambassador, a visiting member confirms it independently, and the newcomer joins on channel 11.">
 <rect x="110" y="44" width="560" height="76" class="fl"/>
 <rect x="110" y="184" width="560" height="76" class="fl"/>
 <text x="14" y="78" class="bd">ch 6</text><text x="14" y="94" class="sm it">social</text>
 <text x="14" y="218" class="bd">ch 11</text><text x="14" y="234" class="sm it">cluster C</text>
 <g class="ln r" style="stroke-width:1.2">
-<circle cx="170" cy="82" r="34" data-pulse="2,9"/>
-<circle cx="170" cy="82" r="34" data-pulse="30,37"/>
-<circle cx="170" cy="82" r="34" data-pulse="62,69"/>
-<circle cx="350" cy="82" r="30" data-pulse="11.5,18"/>
-<circle cx="530" cy="82" r="30" data-pulse="47.5,53"/>
-<circle cx="260" cy="82" r="30" data-pulse="79.5,85"/>
-<circle cx="620" cy="82" r="30" data-pulse="28.5,34"/>
+<circle cx="170" cy="82" r="34" data-pulse="2,9"/><circle cx="170" cy="82" r="34" data-pulse="30,37"/><circle cx="170" cy="82" r="34" data-pulse="62,69"/>
+<circle cx="350" cy="82" r="30" data-pulse="11.5,18"/><circle cx="530" cy="82" r="30" data-pulse="47.5,53"/><circle cx="260" cy="82" r="30" data-pulse="79.5,85"/><circle cx="620" cy="82" r="30" data-pulse="28.5,34"/>
 </g>
 <path class="ln dash r" d="M184,70 Q400,6 606,70" data-draw="31,36" data-op="0:0;30.9:0;31:1;60:1;62:0"/>
 <text x="400" y="30" text-anchor="middle" class="sm rf" data-op="0:0;33:0;34:1;60:1;62:0">ambassador: cluster C on ch 11 · members · keys</text>
-<g>
-<circle cx="170" cy="82" r="14" class="bgf ln" style="stroke-width:1.4"/><circle cx="170" cy="82" r="17" class="ln th"/>
-<text x="170" y="86" text-anchor="middle" class="sm bd">Amb</text>
-<text x="170" y="114" text-anchor="middle" class="sm it">ambassador</text>
-</g>
+<g><circle cx="170" cy="82" r="14" class="bgf ln" style="stroke-width:1.4"/><circle cx="170" cy="82" r="17" class="ln th"/><text x="170" y="86" text-anchor="middle" class="sm bd">Amb</text><text x="170" y="114" text-anchor="middle" class="sm it">ambassador</text></g>
 <g data-tr="0:0,0;76:0,0;79:0,-140;85:0,-140;88:0,0"><circle cx="260" cy="222" r="14" class="bgf ln"/><text x="260" y="226" text-anchor="middle" class="sm">M1</text></g>
 <g data-tr="0:0,0;8:0,0;11:0,-140;19:0,-140;22:0,0"><circle cx="350" cy="222" r="14" class="bgf ln"/><text x="350" y="226" text-anchor="middle" class="sm">M2</text></g>
 <g><circle cx="440" cy="222" r="14" class="bgf ln"/><text x="440" y="226" text-anchor="middle" class="sm">M3</text></g>
 <g data-tr="0:0,0;44:0,0;47:0,-140;53:0,-140;56:0,0"><circle cx="530" cy="222" r="14" class="bgf ln"/><text x="530" y="226" text-anchor="middle" class="sm">M4</text></g>
 <text x="530" y="156" text-anchor="middle" class="sm rf" data-op="0:0;49:0;50:1;58:1;59:0">M4 hears N directly: report confirmed</text>
-<g data-op="0:0;26:0;28:1;100:1" ><g data-tr="0:0,0;64:0,0;69:0,140;100:0,140"><circle cx="620" cy="82" r="14" class="bgf ln r" style="stroke-width:1.4"/><text x="620" y="86" text-anchor="middle" class="sm rf bd">N</text></g></g>
+<g data-op="0:0;26:0;28:1;100:1"><g data-tr="0:0,0;64:0,0;69:0,140;100:0,140"><circle cx="620" cy="82" r="14" class="bgf ln r" style="stroke-width:1.4"/><text x="620" y="86" text-anchor="middle" class="sm rf bd">N</text></g></g>
 <text x="670" y="284" text-anchor="end" class="sm rf" data-op="0:0;69:0;70:1;100:1">N joins C, links pre-derived (0-RTT)</text>
 <text x="300" y="284" text-anchor="middle" class="sm it">members visit ch 6 at random phases and beacon themselves</text>
 </svg>
-</div>
 <figcaption>Keeping a cluster discoverable. The cluster works on channel 11; the ambassador stays on the social channel and advertises it. Members visit channel 6 in turn (M2, M4, M1) and beacon themselves, so a silent or lying ambassador can delay discovery but never prevent it. Newcomer N learns the cluster from the ambassador, M4's visit confirms the report independently, and N joins with every pairwise key already derived. The ambassador role rotates.</figcaption>
 </figure>
 
 <h3 id="m-ack">Acknowledgements and opportunistic retransmission</h3>
 <p>Acknowledged unicast uses short ACKs sent at a low, robust rate, so that the acknowledgement is not the weak point of the exchange. In the first implementation the ACK is the 802.11 hardware ACK, the only one that meets SIFS timing on stock silicon; software acknowledgements would have to contend for the channel and would cost an order of magnitude more time. A custom L1 frees this choice.</p>
-<p>Because every node listens continuously, every node overhears its neighbours' data and their acknowledgements. The optional <em>opportunistic retransmission</em> module exploits this [10]: a neighbour R that overhears a frame from S to D, and does not hear D's acknowledgement, retransmits the frame on S's behalf after a backoff that shrinks with the quality of its own link to D (Figure&nbsp;<a href="#f-oppo">7</a>). Related designs include ExOR [11] and MORE [12], which operate at the routing layer; here the scope is one hop. Two properties make the module cheap in OPAL. The relay forwards the ciphertext unchanged and needs no key: only D can read or authenticate the frame. And D already discards duplicates through its replay window, which covers the case where the data arrived but the ACK was lost.</p>
+<p>Because every node listens continuously, every node overhears its neighbours' data and their acknowledgements. The <em>opportunistic retransmission</em> extension exploits this [10]: a neighbour R that overhears a frame from S to D, and does not hear D's acknowledgement, retransmits the frame on S's behalf after a backoff that shrinks with the quality of its own link to D (Figure&nbsp;<a href="#f-oppo">7</a>). Related designs include ExOR [11] and MORE [12], which operate at the routing layer; here the scope is one hop. Two properties make the extension cheap in OPAL. The relay forwards the ciphertext unchanged and needs no key: only D can read or authenticate the frame. And D already discards duplicates through its replay window, which covers the case where the data arrived but the ACK was lost. Nodes without the extension simply never act as relays.</p>
 
-<figure id="f-oppo">
-<div class="sv">
+<figure class="wide" id="f-oppo">
 <svg viewBox="0 0 680 250" data-loop="9" data-poster="62" role="img" aria-label="Opportunistic retransmission: S sends to D and the frame is lost; neighbour R overheard it, sees no acknowledgement, backs off and retransmits the same ciphertext; D acknowledges and S, hearing the ACK, cancels its own retry.">
 <line class="ln dash th" x1="108" y1="170" x2="572" y2="170"/>
 <line class="ln th" x1="104" y1="160" x2="324" y2="80"/>
@@ -496,19 +436,62 @@ $$I = \mathrm{clamp}\big((N+1)\,L^\star,\; I_{\min},\; I_{\max}\big),$$
 <text x="590" y="208" text-anchor="middle" class="sm bf" data-op="0:0;60:0;61:1;100:1">ACK, duplicates dropped by seq</text>
 <text x="60" y="208" class="sm bf" data-op="0:0;72:0;73:1;100:1">S hears the ACK, cancels its retry</text>
 </svg>
-</div>
 <figcaption>Opportunistic retransmission over one hop. S's frame to D is lost; R overheard it and, hearing no acknowledgement, retransmits the same ciphertext after a backoff weighted by its link quality to D. D acknowledges; S overhears the ACK and cancels its own retry. When several neighbours qualify, the best-placed one fires first and the others are suppressed by its transmission.</figcaption>
 </figure>
 
-<h2 id="s-modules">Optional modules</h2>
-<div class="tw">
-<table class="stack">
-<caption>Capabilities negotiated through beacon flags.</caption>
-<thead><tr><th>Module</th><th>What it adds</th><th>Cost</th></tr></thead>
+<h2 id="s-priv">Privacy extension</h2>
+<p>The core protocol is fully functional without this extension: its long-lived keys give fast discovery and free reconnection, at the price of a node being recognisable by anyone who hears its beacons. The extension removes that price for strangers while keeping it free for friends. It is designed to be seamless: an extended node is, to a node without the extension, simply a node whose key changes from time to time, which OPAL already handles in one beacon; and the extension's only addition to the frame is a TLV that other nodes ignore.</p>
+<h3>Threat model</h3>
+<p>The adversary is a passive observer, or a network of them, that records beacons over time and places to follow a device, and a curious neighbour that tries to link encounters. Radio fingerprinting (carrier offset, transmitter imperfections) and traffic analysis are acknowledged but out of scope for L2.</p>
+<h3>Epoch keys</h3>
+<p>Time is divided into epochs, network-wide, as in TOTP [16] and in Whisper Tracing [14]:</p>
+<div class="eq">$$e = \left\lfloor \frac{t - T_0}{T_{\mathrm{step}}} \right\rfloor .$$</div>
+<p class="noind">A node keeps a secret \(S\) that it ratchets forward at every epoch and derives everything it shows on air from it:</p>
+<div class="eq">$$S_e = H(S_{e-1}, \texttt{"ratchet"}),\qquad s_A(e) = H(S_e, \texttt{"key"}),$$</div>
+<div class="eq">$$\mathrm{mac}_A(e) = \mathrm{trunc}_{48}\big(H(S_e, \texttt{"mac"})\big),$$</div>
+<p class="noind">with \(H\) a keyed BLAKE2b [15], \(P_A(e)\) the X25519 public key of \(s_A(e)\), and the locally-administered bit set in the MAC address. \(S_{e-1}\) is erased once \(S_e\) is computed. Whisper derived each epoch key directly from a fixed secret so that past keys could be regenerated for its tell tokens; OPAL never needs past keys, and the ratchet buys forward secrecy instead: a device seized today reveals nothing about earlier epochs.</p>
+<p>Everything that could link two epochs changes at the boundary: key, MAC address, address, sequence numbers, link identifiers, priority byte. Because the boundary is common to all nodes, every device in an area changes identity at the same instant, which is what makes the change useful; a lone device rotating in a crowd would be trivially re-linked. Nodes add a short random silence at the boundary for the same reason.</p>
+<h3>Recognising trusted contacts</h3>
+<p>Rotation would make every friend a stranger at every epoch. The extension therefore gives each node a recognition key \(R_A = H(S_0, \texttt{"recog"})\), derived once and never ratcheted, which it shares only with trusted contacts, over an upper-layer channel and inside an encrypted link. Each beacon carries a recognition tag</p>
+<div class="eq">$$\tau_A(e) = \mathrm{trunc}_{64}\big(H(R_A,\, e,\, P_A(e))\big).$$</div>
+<p class="noind">To a stranger the tag is a fresh random value every epoch. A contact precomputes, for each of its contacts, the tags of the current and next epoch and keeps them in a hash table, so a beacon is recognised in constant time. The neighbour indication then carries the contact identity, and the upper layer resumes its session at once with the new key (Figure&nbsp;<a href="#f-priv">8</a>).</p>
+<p>The tag binds the epoch key, so a replayed tag announces a key the attacker cannot use: the first AEAD frame fails and the false presence lasts one beacon. \(R_A\) reveals nothing about \(S_e\), so sharing it never exposes a private key. Revoking a contact means drawing a new \(R_A\) and sharing it with the remaining contacts. Within an epoch a node remains linkable, as it must be for 0-RTT links to work; \(T_{\mathrm{step}}\) trades privacy against the cost of re-deriving links, and 15 minutes is proposed as a default.</p>
+
+<figure class="wide" id="f-priv">
+<svg viewBox="0 0 680 230" data-loop="9" data-poster="100" role="img" aria-label="Across three epochs a node's key, recognition tag and MAC address all change. A stranger sees three unrelated nodes; a trusted contact recognises the same friend in every epoch.">
+<g class="sm it" text-anchor="middle"><text x="232" y="22">epoch e</text><text x="398" y="22">epoch e+1</text><text x="564" y="22">epoch e+2</text></g>
+<g class="ln dash th"><line x1="316" y1="12" x2="316" y2="214"/><line x1="482" y1="12" x2="482" y2="214"/></g>
+<text x="14" y="58" class="bd">on air</text><text x="14" y="74" class="sm it">beacon fields</text>
+<text x="14" y="134" class="bd">stranger</text><text x="14" y="150" class="sm it">sees</text>
+<text x="14" y="194" class="bd">contact</text><text x="14" y="210" class="sm it">holds R<tspan baseline-shift="sub" font-size="8.5">A</tspan></text>
+<g data-op="0:0;2:0;3:1;100:1"><rect x="156" y="34" width="152" height="54" class="bx fl"/><text x="166" y="52" class="sm tt">P   3f9a…c1</text><text x="166" y="67" class="sm tt">τ   81c2…7e</text><text x="166" y="82" class="sm tt">mac 02:7e:…</text>
+<rect x="166" y="116" width="132" height="26" class="bx"/><text x="232" y="134" text-anchor="middle" class="sm">unknown node #1</text>
+<rect x="166" y="178" width="132" height="26" class="bx fl2"/><text x="232" y="196" text-anchor="middle" class="sm rf bd">Alice (τ matched)</text></g>
+<g data-op="0:0;33:0;34:1;100:1"><rect x="322" y="34" width="152" height="54" class="bx fl"/><text x="332" y="52" class="sm tt">P   a07e…5d</text><text x="332" y="67" class="sm tt">τ   4be0…19</text><text x="332" y="82" class="sm tt">mac 06:c1:…</text>
+<rect x="332" y="116" width="132" height="26" class="bx"/><text x="398" y="134" text-anchor="middle" class="sm">unknown node #2</text>
+<rect x="332" y="178" width="132" height="26" class="bx fl2"/><text x="398" y="196" text-anchor="middle" class="sm rf bd">Alice</text></g>
+<g data-op="0:0;66:0;67:1;100:1"><rect x="488" y="34" width="152" height="54" class="bx fl"/><text x="498" y="52" class="sm tt">P   e512…08</text><text x="498" y="67" class="sm tt">τ   d93f…a4</text><text x="498" y="82" class="sm tt">mac 0a:93:…</text>
+<rect x="498" y="116" width="132" height="26" class="bx"/><text x="564" y="134" text-anchor="middle" class="sm">unknown node #3</text>
+<rect x="498" y="178" width="132" height="26" class="bx fl2"/><text x="564" y="196" text-anchor="middle" class="sm rf bd">Alice</text></g>
+<line class="ln r" x1="298" y1="191" x2="332" y2="191" data-draw="36,40" style="stroke-width:1.6"/>
+<line class="ln r" x1="464" y1="191" x2="498" y2="191" data-draw="69,73" style="stroke-width:1.6"/>
+<text x="398" y="164" text-anchor="middle" class="sm it" data-op="0:0;38:0;40:1;100:1">no link between epochs for a stranger; continuity for a contact</text>
+</svg>
+<figcaption>The privacy extension across three epochs. Key, recognition tag and MAC address all change at each network-wide epoch boundary, so a stranger sees three unrelated nodes. A contact who holds the recognition key \(R_A\) matches the tag and recognises the same friend in every epoch, and resumes the link with the new key at once. Values are illustrative.</figcaption>
+</figure>
+
+<h3>Interoperability</h3>
+<p>The extension needs no negotiation. A node without it sees an extended node as a new neighbour at each epoch, derives a fresh link from one beacon and ignores the tag. An extended node talking to a node without the extension simply finds a key that never rotates. Two extended contacts recognise each other across every epoch. The only global parameters are \(T_0\) and \(T_{\mathrm{step}}\), which must be common to all nodes that want to rotate together.</p>
+
+<h2 id="s-modules">Extensions summary</h2>
+<div class="tw wide" id="t-mod">
+<table>
+<caption>Extensions. Each one interoperates with nodes that lack it.</caption>
+<thead><tr><th>Extension</th><th>What it adds</th><th>Cost</th><th>Without it</th></tr></thead>
 <tbody>
-<tr><td>Opportunistic retransmission</td><td>One-hop recovery by overhearing neighbours (§5.6)</td><td>Buffering of overheard frames; extra transmissions when ACKs are lost</td></tr>
-<tr><td>Key rotation</td><td>Forward secrecy and unlinkability across MAC addresses (§5.3)</td><td>Links re-derived after each rotation; one beacon carries the new key</td></tr>
-<tr><td>Multi-recipient frames</td><td>One channel access for small messages to many neighbours (§5.4)</td><td>No hardware ACK; acknowledgement piggybacked later</td></tr>
+<tr><td>Privacy (§6)</td><td>Unlinkable epochs, forward secrecy, recognition of contacts</td><td>One link re-derivation per neighbour per epoch; an 8-byte tag per beacon</td><td>Long-lived key; node recognisable by anyone</td></tr>
+<tr><td>Opportunistic retransmission (§5.6)</td><td>One-hop recovery by overhearing neighbours</td><td>Buffering of overheard frames; extra transmissions when ACKs are lost</td><td>Sender retries alone</td></tr>
+<tr><td>Multi-recipient frames (§5.4)</td><td>One channel access for small messages to many neighbours</td><td>No hardware ACK; acknowledgement piggybacked later</td><td>One unicast per neighbour</td></tr>
 </tbody>
 </table>
 </div>
@@ -519,15 +502,17 @@ $$I = \mathrm{clamp}\big((N+1)\,L^\star,\; I_{\min},\; I_{\max}\big),$$
 <p><em>Regulation.</em> The 2.4&nbsp;GHz band is licence-exempt. In Europe, ETSI EN 300 328 [13] limits output to 20&nbsp;dBm EIRP and requires adaptive equipment to listen before talking, which CSMA/CA satisfies. A custom L1 must additionally be checked for out-of-band emissions.</p>
 
 <h2 id="s-open">Evaluation plan and open questions</h2>
-<p>The evaluation should report distributions, not averages, of: time to mutual discovery as a function of density and mobility; time to first encrypted byte; beacon airtime with and without suppression; discovery latency of a cluster under an honest, a silent and a lying ambassador; delivery ratio with and without opportunistic retransmission; and fairness towards co-channel Wi-Fi traffic. The following questions remain open.</p>
+<p>The evaluation should report distributions, not averages, of: time to mutual discovery as a function of density and mobility; time to first encrypted byte; beacon airtime with and without suppression; discovery latency of a cluster under an honest, a silent and a lying ambassador; delivery ratio with and without opportunistic retransmission; linkability across epochs for an observer, with and without synchronised rotation; and fairness towards co-channel Wi-Fi traffic. The following questions remain open.</p>
 <ol class="steps">
-<li>Trickle constants \(I_{\min}\), \(I_{\max}\), \(k\) and the reply-delay distribution, per density profile.</li>
+<li>Trickle constants \(I_{\min}\), \(I_{\max}\), \(k\), \(\Delta\) and the reply-delay distribution, per density profile.</li>
 <li>Beacon rate: 6&nbsp;Mb/s with suppression by default, or a mixed scheme in which every \(n\)-th beacon goes out at 1&nbsp;Mb/s to extend discovery range.</li>
 <li>Ambassador election and rotation period, and the visit target \(L^\star\).</li>
 <li>Calibration of \(\theta_T\) and \(\theta_\rho\) on real hardware, including channel switch time.</li>
+<li>Epoch length \(T_{\mathrm{step}}\), clock tolerance at epoch boundaries, and the length of the boundary silence.</li>
 <li>Exact frame format, maximum payload, and the encoding of attributes and capability flags.</li>
-<li>Whether an IP adaptation layer, in the spirit of 6LoWPAN over 802.15.4, should be specified alongside OPAL or left entirely to implementers.</li>
+<li>Whether an IP adaptation layer, in the spirit of 6LoWPAN over 802.15.4, should be specified alongside OPAL or left to implementers.</li>
 </ol>
+
 
 <h2 class="nn" id="s-refs">References</h2>
 <ol class="refs">
@@ -544,84 +529,216 @@ $$I = \mathrm{clamp}\big((N+1)\,L^\star,\; I_{\min},\; I_{\max}\big),$$
 <li>S. Biswas, R. Morris. <em>ExOR: Opportunistic Multi-Hop Routing for Wireless Networks.</em> ACM SIGCOMM, 2005.</li>
 <li>S. Chachulski, M. Jennings, S. Katti, D. Katabi. <em>Trading Structure for Randomness in Wireless Opportunistic Routing.</em> ACM SIGCOMM, 2007.</li>
 <li>ETSI EN 300 328 V2.2.2. <em>Wideband transmission systems operating in the 2.4 GHz band.</em> 2019.</li>
+<li>L. Loiseau, V. Bellet, T. S. Bento, E. Teissonniere, M. Benoliel, G. Kinsman, P. Milne. <em>Whisper Tracing Version 3: an open and privacy first protocol for contact tracing.</em> 2020.</li>
+<li>M.-J. O. Saarinen, J.-P. Aumasson. <em>The BLAKE2 Cryptographic Hash and Message Authentication Code (MAC).</em> RFC 7693, IETF, 2015.</li>
+<li>D. M'Raihi, S. Machani, M. Pei, J. Rydell. <em>TOTP: Time-Based One-Time Password Algorithm.</em> RFC 6238, IETF, 2011.</li>
+<li>I. Tinnirello, G. Bianchi, P. Gallo, D. Garlisi, F. Giuliano, F. Gringoli. <em>Wireless MAC processors: Programming MAC protocols on commodity hardware.</em> IEEE INFOCOM, 2012, pp. 1269–1277.</li>
 </ol>
-</main>
+
+</div>
 
 <script>
 {
+// Figure 3 ladder
 const lad = document.getElementById('ladder');
+const sub = s => `<tspan baseline-shift="sub" font-size="8.5">${s}</tspan>`;
 const arrow = (x1, x2, y, label, a, red, dy = 12) => {
   const y2 = y + dy, dx = x2 - x1, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
   const bx = x2 - ux * 8, by = y2 - uy * 8, px = -uy * 3.2, py = ux * 3.2;
   const pts = `${x2},${y2} ${bx + px},${by + py} ${bx - px},${by - py}`;
-  const cls = red ? 'r' : '', fcls = red ? 'rf' : 'cf';
-  return `<line class="ln ${cls}" x1="${x1}" y1="${y}" x2="${bx}" y2="${by}" data-draw="${a},${a + 3}"${red ? ' style="stroke-width:1.4"' : ''}/>` +
-    `<polygon class="${fcls}" points="${pts}" data-op="0:0;${a + 2.9}:0;${a + 3}:1;100:1"/>` +
+  return `<line class="ln ${red ? 'r' : ''}" x1="${x1}" y1="${y}" x2="${bx}" y2="${by}" data-draw="${a},${a + 3}"${red ? ' style="stroke-width:1.4"' : ''}/>` +
+    `<polygon class="${red ? 'rf' : 'cf'}" points="${pts}" data-op="0:0;${a + 2.9}:0;${a + 3}:1;100:1"/>` +
     `<text x="${(x1 + x2) / 2}" y="${y + dy / 2 - 7}" text-anchor="middle" class="sm ${red ? 'rf bd' : ''}" data-op="0:0;${a}:0;${a + 1}:1;100:1">${label}</text>`;
 };
 const wifi = [['Probe request',1],['Probe response',-1],['Authentication',1],['Authentication',-1],['Association request',1],['Association response',-1],['EAPOL 1/4',-1],['EAPOL 2/4',1],['EAPOL 3/4',-1],['EAPOL 4/4',1],['DHCP discover',1],['DHCP offer',-1],['DHCP request',1],['DHCP ack',-1],['first data',1]];
-let h = wifi.map(([l, d], i) => arrow(d > 0 ? 70 : 290, d > 0 ? 290 : 70, 58 + 24 * i, l, 4 + i * 5, i === 14)).join('');
+let h = wifi.map(([l, d], i) => arrow(d > 0 ? 70 : 290, d > 0 ? 290 : 70, 54 + 21 * i, l, 4 + i * 5, i === 14)).join('');
 const note = (x, y, t, a, cls = 'sm it') => `<text x="${x}" y="${y}" text-anchor="middle" class="${cls}" data-op="0:0;${a}:0;${a + 1}:1;100:1">${t}</text>`;
-h += arrow(630, 410, 58, 'beacon (P<tspan baseline-shift="sub" font-size="8.5">B</tspan>)', 4, false);
-h += note(520, 90, 'A derives K<tspan baseline-shift="sub" font-size="8.5">AB</tspan> locally', 8);
-h += arrow(410, 630, 116, 'data · AEAD(K<tspan baseline-shift="sub" font-size="8.5">AB</tspan>)', 10, true);
-h += note(520, 156, 'B derives K<tspan baseline-shift="sub" font-size="8.5">AB</tspan> on receipt', 14);
-h += note(520, 188, 'link = cached (K<tspan baseline-shift="sub" font-size="8.5">AB</tspan>, seq)', 17, 'sm');
-h += `<line class="ln dash th" x1="400" y1="226" x2="640" y2="226" data-op="0:0;29:0;30:1;100:1"/>`;
-h += note(520, 220, 'contact lost · peers drift apart', 30);
-h += note(520, 243, 'next contact, any time later:', 33);
-h += arrow(630, 410, 262, 'beacon (key id)', 35, false);
-h += arrow(410, 630, 300, 'data · AEAD(K<tspan baseline-shift="sub" font-size="8.5">AB</tspan>)', 39, true);
-h += note(520, 336, 'no setup: cached link resumed', 43, 'sm rf');
+h += arrow(630, 410, 54, `beacon (P${sub('B')})`, 4, false);
+h += note(520, 84, `A derives K${sub('AB')} locally`, 8);
+h += arrow(410, 630, 104, `data · AEAD(K${sub('AB')})`, 10, true);
+h += note(520, 140, `B derives K${sub('AB')} on receipt`, 14);
+h += note(520, 166, `link = cached (K${sub('AB')}, seq)`, 17, 'sm');
+h += `<line class="ln dash th" x1="400" y1="200" x2="640" y2="200" data-op="0:0;29:0;30:1;100:1"/>`;
+h += note(520, 194, 'contact lost · peers drift apart', 30);
+h += note(520, 216, 'next contact, any time later:', 33);
+h += arrow(630, 410, 232, 'beacon (link id)', 35, false);
+h += arrow(410, 630, 270, `data · AEAD(K${sub('AB')})`, 39, true);
+h += note(520, 304, 'no setup: cached link resumed', 43, 'sm rf');
 lad.innerHTML = h;
 
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sheet = [];
-let n = 0;
-const pts = s => s.split(';').map(p => { const i = p.indexOf(':'); return [parseFloat(p.slice(0, i)), p.slice(i + 1).trim()]; });
-for (const svg of document.querySelectorAll('svg[data-loop]')) {
-  const L = +svg.dataset.loop, poster = +(svg.dataset.poster || 100);
-  svg.addEventListener('click', () => svg.classList.toggle('paused'));
-  for (const el of svg.querySelectorAll('[data-tr],[data-op],[data-draw],[data-pulse]')) {
-    const fr = {};
-    const add = (p, prop, v) => { (fr[p] = fr[p] || {})[prop] = v; };
-    const track = (list, prop, f) => {
-      const q = pts(list);
-      if (q[0][0] > 0) q.unshift([0, q[0][1]]);
-      if (q[q.length - 1][0] < 100) q.push([100, q[q.length - 1][1]]);
-      for (const [p, v] of q) add(p, prop, f(v));
-    };
-    const d = el.dataset;
-    if (d.tr) track(d.tr, 'transform', v => { const [x, y] = v.split(',').map(Number); return `translate(${x}px,${y}px)`; });
-    if (d.op) track(d.op, 'opacity', v => v);
-    if (d.draw) {
-      const [a, b] = d.draw.split(',').map(Number);
-      el.setAttribute('pathLength', '1');
-      el.style.strokeDasharray = '1 1';
-      track(`0:1;${a}:1;${b}:0;100:0`, 'stroke-dashoffset', v => v);
+// Animation engine: data-tr / data-op / data-draw / data-pulse become CSS keyframes
+const animate = () => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sheet = [];
+  let n = 0;
+  const pts = s => s.split(';').map(p => { const i = p.indexOf(':'); return [parseFloat(p.slice(0, i)), p.slice(i + 1).trim()]; });
+  for (const svg of document.querySelectorAll('svg[data-loop]')) {
+    const L = +svg.dataset.loop, poster = +(svg.dataset.poster || 100);
+    svg.addEventListener('click', () => svg.classList.toggle('paused'));
+    for (const el of svg.querySelectorAll('[data-tr],[data-op],[data-draw],[data-pulse]')) {
+      const fr = {};
+      const add = (p, prop, v) => { (fr[p] = fr[p] || {})[prop] = v; };
+      const track = (list, prop, f) => {
+        const q = pts(list);
+        if (q[0][0] > 0) q.unshift([0, q[0][1]]);
+        if (q[q.length - 1][0] < 100) q.push([100, q[q.length - 1][1]]);
+        for (const [p, v] of q) add(p, prop, f(v));
+      };
+      const d = el.dataset;
+      if (d.tr) track(d.tr, 'transform', v => { const [x, y] = v.split(',').map(Number); return `translate(${x}px,${y}px)`; });
+      if (d.op) track(d.op, 'opacity', v => v);
+      if (d.draw) {
+        const [a, b] = d.draw.split(',').map(Number);
+        el.setAttribute('pathLength', '1');
+        el.style.strokeDasharray = '1 1';
+        track(`0:1;${a}:1;${b}:0;100:0`, 'stroke-dashoffset', v => v);
+      }
+      if (d.pulse) {
+        const [a, b] = d.pulse.split(',').map(Number);
+        el.style.transformBox = 'fill-box';
+        el.style.transformOrigin = 'center';
+        track(`0:0.2;${a}:0.2;${b}:1;100:1`, 'transform', v => `scale(${v})`);
+        track(`0:0;${a - 0.05}:0;${a}:0.9;${b}:0;100:0`, 'opacity', v => v);
+      }
+      const name = 'k' + (n++);
+      const body = Object.keys(fr).map(Number).sort((x, y) => x - y)
+        .map(p => `${p}%{${Object.entries(fr[p]).map(([k, v]) => `${k}:${v}`).join(';')}}`).join('');
+      sheet.push(`@keyframes ${name}{${body}}`);
+      el.style.animation = reduce ? `${name} ${L}s linear ${-poster / 100 * L}s infinite paused` : `${name} ${L}s linear infinite`;
     }
-    if (d.pulse) {
-      const [a, b] = d.pulse.split(',').map(Number);
-      el.style.transformBox = 'fill-box';
-      el.style.transformOrigin = 'center';
-      track(`0:0.2;${a}:0.2;${b}:1;100:1`, 'transform', v => `scale(${v})`);
-      track(`0:0;${a - 0.05}:0;${a}:0.9;${b}:0;100:0`, 'opacity', v => v);
-    }
-    const name = 'k' + (n++);
-    const body = Object.keys(fr).map(Number).sort((x, y) => x - y)
-      .map(p => `${p}%{${Object.entries(fr[p]).map(([k, v]) => `${k}:${v}`).join(';')}}`).join('');
-    sheet.push(`@keyframes ${name}{${body}}`);
-    el.style.animation = reduce
-      ? `${name} ${L}s linear ${-poster / 100 * L}s infinite paused`
-      : `${name} ${L}s linear infinite`;
   }
-}
-const st = document.createElement('style');
-st.textContent = sheet.join('\n');
-document.head.appendChild(st);
+  const st = document.createElement('style');
+  st.textContent = sheet.join('\n');
+  document.head.appendChild(st);
+};
+
+// Typesetter: flows the blocks of #src into two-column A4 pages
+const paginate = () => {
+  const src = document.getElementById('src'), book = document.getElementById('book');
+  book.innerHTML = '';
+  const title = document.getElementById('title');
+  const blocks = [...src.children].filter(b => b !== title);
+  blocks.forEach((b, i) => { if (b.tagName === 'P' && blocks[i - 1] && blocks[i - 1].tagName === 'P' && !b.classList.contains('noind')) b.classList.add('ind'); });
+  let page, cols, ci = 0, no = 0;
+  const queue = [];
+  const fits = c => c.scrollHeight <= c.clientHeight + 1;
+  const colsEmpty = () => cols.every(c => !c.firstChild);
+  const placeQueued = () => {
+    const top = page.querySelector('.top'), area = page.querySelector('.cols');
+    while (queue.length) {
+      const f = queue[0];
+      top.appendChild(f);
+      const tooBig = area.clientHeight < 0.25 * page.clientHeight || cols.some(c => !fits(c));
+      if (tooBig && top.children.length > 1) { top.removeChild(f); break; }
+      queue.shift();
+      if (tooBig) break;
+    }
+  };
+  const newPage = () => {
+    no++;
+    page = document.createElement('section');
+    page.className = 'page';
+    page.innerHTML = `<div class="hdr">${no > 1 ? '<i>OPAL: an opportunistic ad-hoc link layer</i><span>Draft v0.1</span>' : ''}</div><div class="top"></div><div class="cols"><div class="col"></div><div class="col"></div></div><div class="ftr">${no}</div>`;
+    book.appendChild(page);
+    cols = [...page.querySelectorAll('.col')];
+    ci = 0;
+    placeQueued();
+  };
+  const advance = () => { if (ci === 0) ci = 1; else newPage(); };
+  const tokens = el => {
+    const t = [];
+    for (const nd of [...el.childNodes]) {
+      if (nd.nodeType === 3) nd.textContent.split(/(\s+)/).forEach(w => { if (w) t.push(w); });
+      else t.push(nd);
+    }
+    return t;
+  };
+  const fill = (el, toks) => el.replaceChildren(...toks.map(t => typeof t === 'string' ? document.createTextNode(t) : t));
+  const splitText = (b, c) => {
+    const toks = tokens(b);
+    let lo = 0, hi = toks.length - 1, best = 0;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      fill(b, toks.slice(0, mid));
+      if (fits(c)) { best = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    while (best > 0 && typeof toks[best - 1] === 'string' && !toks[best - 1].trim()) best--;
+    const words = toks.slice(0, best).filter(t => typeof t !== 'string' || t.trim()).length;
+    const left = toks.slice(best).filter(t => typeof t !== 'string' || t.trim()).length;
+    if (words < 4 || left < 2) { fill(b, toks); return null; }
+    fill(b, toks.slice(0, best));
+    b.classList.add('split');
+    const rest = b.cloneNode(false);
+    rest.classList.remove('ind', 'split');
+    rest.classList.add('cont');
+    rest.removeAttribute('id');
+    let r = toks.slice(best);
+    while (r.length && typeof r[0] === 'string' && !r[0].trim()) r.shift();
+    fill(rest, r);
+    return rest;
+  };
+  const splitList = (b, c) => {
+    const items = [...b.children];
+    let k = 0;
+    b.replaceChildren();
+    for (const li of items) { b.appendChild(li); if (!fits(c)) { b.removeChild(li); break; } k++; }
+    if (k === 0) { b.replaceChildren(...items); return null; }
+    const rest = b.cloneNode(false);
+    rest.removeAttribute('id');
+    rest.setAttribute('start', String((+b.getAttribute('start') || 1) + k));
+    rest.replaceChildren(...items.slice(k));
+    return rest;
+  };
+  const place = b => {
+    const c = cols[ci];
+    c.appendChild(b);
+    if (fits(c)) return;
+    const onlyHeads = [...c.children].every(x => x === b || /^H[23]$/.test(x.tagName));
+    let rest = null;
+    if (b.tagName === 'P' || b.classList.contains('env')) rest = splitText(b, c);
+    else if (b.tagName === 'OL') rest = splitList(b, c);
+    if (rest) { advance(); place(rest); return; }
+    if (onlyHeads) { advance(); return; }
+    c.removeChild(b);
+    const moved = [];
+    while (c.lastElementChild && /^H[23]$/.test(c.lastElementChild.tagName)) moved.unshift(c.removeChild(c.lastElementChild));
+    advance();
+    for (const m of moved) cols[ci].appendChild(m);
+    place(b);
+  };
+  newPage();
+  page.querySelector('.top').appendChild(title);
+  for (const b of blocks) {
+    if (b.classList.contains('wide')) {
+      if (!queue.length && !colsEmpty()) {
+        const top = page.querySelector('.top'), area = page.querySelector('.cols');
+        top.appendChild(b);
+        if (area.clientHeight >= 0.25 * page.clientHeight && cols.every(fits)) continue;
+        top.removeChild(b);
+      }
+      queue.push(b); if (colsEmpty()) placeQueued(); continue;
+    }
+    place(b);
+  }
+  while (queue.length) newPage();
+  src.remove();
+};
+
+const fit = () => { const z = Math.min(1, (innerWidth - 12) / 794); document.getElementById('book').style.zoom = z; };
+
+addEventListener('load', async () => {
+  try {
+    if (window.renderMathInElement) renderMathInElement(document.getElementById('src'), { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\(', right: '\\)', display: false }], throwOnError: false });
+  } catch (e) {}
+  try { await Promise.all(['13px LM', 'italic 13px LM', 'bold 13px LM', 'bold italic 13px LM'].map(f => document.fonts.load(f))); await document.fonts.ready; } catch (e) {}
+  paginate();
+  animate();
+  fit();
+  addEventListener('resize', fit);
+});
 }
 </script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code','option','text']})"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
 </body>
 </html>
