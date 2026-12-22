@@ -1,8 +1,10 @@
 //! opal-tui: a terminal client for OPAL nodes plugged into this computer.
 //!
+//!     opal-tui                          every Espressif USB-Serial-JTAG port found (S3, C6)
 //!     opal-tui PORT[=NAME] [PORT[=NAME]...]
 //!
-//! Each PORT is an OPAL node's USB console (firmware/opal_node); NAME is the display name it publishes
+//! With no argument the nodes are found on USB (vendor 303a, product 1001) and named PC-XXXX after the
+//! end of their USB serial number (the chip's MAC). Each PORT is an OPAL node's USB console (firmware/opal_node); NAME is the display name it publishes
 //! (beacon attribute 1). The client speaks the node's JSON interface (`j <id> <op>`, see host_api.c) and
 //! follows the Android app's conventions: attribute 1 = name, attribute 2 = status, unicast payload
 //! 0x01 = ping, 0x02 = pong, 0x03 = file start, 0x04 = file chunk, anything else = UTF-8 text.
@@ -1012,10 +1014,55 @@ fn run(term: &mut DefaultTerminal, app: &mut App) -> Result<()> {
     }
 }
 
+/// Espressif USB-Serial-JTAG ports (303a:1001, on the S3 and the C6), as (path, default name).
+/// Linux: read from sysfs, so no libudev is needed; elsewhere, whatever serialport lists as USB 303a:1001.
+fn detect() -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    if let Ok(rd) = std::fs::read_dir("/sys/class/tty") {
+        for e in rd.flatten() {
+            let tty = e.file_name().to_string_lossy().to_string();
+            if !tty.starts_with("ttyACM") {
+                continue;
+            }
+            // .../ttyACMn/device is the USB interface; its parent is the USB device
+            let dev = e.path().join("device/..");
+            let rd = |f: &str| std::fs::read_to_string(dev.join(f)).map(|v| v.trim().to_lowercase()).unwrap_or_default();
+            if rd("idVendor") == "303a" && rd("idProduct") == "1001" {
+                let serial = rd("serial").replace(':', "");
+                let tail = serial.get(serial.len().saturating_sub(4)..).unwrap_or("").to_uppercase();
+                found.push((format!("/dev/{tty}"), format!("PC-{tail}")));
+            }
+        }
+    }
+    if found.is_empty() {
+        for p in serialport::available_ports().unwrap_or_default() {
+            if let serialport::SerialPortType::UsbPort(u) = &p.port_type {
+                if u.vid == 0x303a && u.pid == 0x1001 {
+                    let s = u.serial_number.clone().unwrap_or_default().replace(':', "");
+                    let tail = s.get(s.len().saturating_sub(4)..).unwrap_or("").to_uppercase();
+                    found.push((p.port_name.clone(), format!("PC-{tail}")));
+                }
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
 fn main() -> Result<()> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
-        bail!("usage: opal-tui PORT[=NAME] [PORT[=NAME]...]   e.g. opal-tui /dev/ttyACM0=PC-1 /dev/ttyACM1=PC-2");
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "-h" || a == "--help") {
+        bail!("usage: opal-tui [PORT[=NAME]...]   with no PORT, every ESP32-S3/C6 on USB is used");
+    }
+    if args.is_empty() {
+        let found = detect();
+        if found.is_empty() {
+            bail!("no ESP32-S3/C6 found on USB (Espressif USB-Serial-JTAG, 303a:1001); plug one in or give PORT");
+        }
+        for (p, n) in &found {
+            eprintln!("found {p} ({n})");
+        }
+        args = found.into_iter().map(|(p, n)| format!("{p}={n}")).collect();
     }
     let (tx, rx) = mpsc::channel();
     let mut nodes = Vec::new();

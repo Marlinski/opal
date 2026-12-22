@@ -133,8 +133,12 @@ app to send it to the neighbour whose chat is open.
 **PC** (`tools/opal-tui/`, Rust): `cargo build --release`, then
 
 ```sh
-tools/opal-tui/target/release/opal-tui /dev/ttyACM0=PC-Alice /dev/ttyACM1=PC-Bob
+tools/opal-tui/target/release/opal-tui                                         # every S3/C6 on USB
+tools/opal-tui/target/release/opal-tui /dev/ttyACM0=PC-Alice /dev/ttyACM1=PC-Bob   # or chosen ports and names
 ```
+
+With no argument it opens every Espressif USB-Serial-JTAG port (USB `303a:1001`) and names each node
+`PC-XXXX` after the end of its USB serial number (the chip's MAC address), so a board keeps its name.
 
 Tab switches node, Up/Down picks the conversation, Enter sends. Commands: `/ping [n]`, `/file PATH`,
 `/radio off|on` (the node goes silent and deaf, as if out of range), `/share`, `/rdv [channel] [s]`,
