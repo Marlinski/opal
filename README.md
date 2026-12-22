@@ -8,9 +8,9 @@ them instantly and opportunistically, and exchanges data, with no access point, 
 
 ## Demo
 
-[![OPAL demo: a phone with an ESP32-S3 and a PC with two ESP32-C6](docs/demo/opal-demo-preview.gif)](docs/demo/opal-demo.mp4)
+![OPAL demo: a phone with an ESP32-S3 and a PC with two ESP32-C6](docs/demo/opal-demo.gif)
 
-**[Full video (89 s, MP4)](docs/demo/opal-demo.mp4).** Left: a OnePlus 9 Pro running the Android test app, with an
+**The whole demo, 89 s** ([MP4](docs/demo/opal-demo.mp4)). Left: a OnePlus 9 Pro running the Android test app, with an
 ESP32-S3 on its USB-C port. Right: `opal-tui` on a PC driving two ESP32-C6 (PC-Alice, PC-Bob). Nothing else:
 no access point, no pairing, no Internet. Recorded on 2026-12-22 with the firmware of the commit that added
 this video (default preset: stock Wi-Fi PHY, 6 Mb/s OFDM, channel 6, 20 dBm), the three boards in one room
