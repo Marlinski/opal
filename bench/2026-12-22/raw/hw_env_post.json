@@ -1,0 +1,29 @@
+{
+  "taken_utc": "2026-12-22T13:14:40Z",
+  "boards": {
+    "A": {
+      "chip": "esp32s3 rev 0.2",
+      "firmware": "41164d0  idf v6.1.1  cpu 240MHz",
+      "address": "ce:49:c0:b0:0c:82",
+      "channel": "6",
+      "privacy": "off",
+      "build": "privacy=1 rendezvous=1 seen-filter=1  rate=6M  txpower=20dBm  imin=100 imax=1000 k=2 delta=1",
+      "raw": "opal> info\nchip     esp32s3 rev 0.2\nfirmware 41164d0  idf v6.1.1  cpu 240MHz\naddress  ce:49:c0:b0:0c:82\npublic   fe9d1f7401a1d22ae95c85b89573cfb0f76005138708337f615a25722dc15702\nchannel  6\nprivacy  off\nbuild    privacy=1 rendezvous=1 seen-filter=1  rate=6M  txpower=20dBm  imin=100 imax=1000 k=2 delta=1\nopal> ",
+      "nbrs": [
+        "#0   ca:a1:c6:20:24:90   -39    103ms     0 "
+      ]
+    },
+    "B": {
+      "chip": "esp32c6 rev 0.2",
+      "firmware": "41164d0  idf v6.1.1  cpu 160MHz",
+      "address": "ca:a1:c6:20:24:90",
+      "channel": "6",
+      "privacy": "off",
+      "build": "privacy=1 rendezvous=1 seen-filter=1  rate=6M  txpower=20dBm  imin=100 imax=1000 k=2 delta=1",
+      "raw": "opal> info\nchip     esp32c6 rev 0.2\nfirmware 41164d0  idf v6.1.1  cpu 160MHz\naddress  ca:a1:c6:20:24:90\npublic   e1238219a951ec33ddd97bf37a61ae465c78786c2d31ce129370aa211649ee6f\nchannel  6\nprivacy  off\nbuild    privacy=1 rendezvous=1 seen-filter=1  rate=6M  txpower=20dBm  imin=100 imax=1000 k=2 delta=1\nopal> ",
+      "nbrs": [
+        "#0   ce:49:c0:b0:0c:82   -30   1287ms     0 "
+      ]
+    }
+  }
+}

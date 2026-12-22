@@ -1,0 +1,17 @@
+{
+  "git": {
+    "commit": "87077f65e4c113fb992260d63bb56f3998019d3d",
+    "describe": "87077f6",
+    "dirty_files": []
+  },
+  "host": {
+    "os": "Linux 7.3.9-arch1-1",
+    "cpu": "Intel(R) Core(TM) i5-3210M CPU @ 2.50GHz",
+    "python": "3.14.8",
+    "gcc": "gcc (GCC) 16.2.1 20260810",
+    "cmake": "cmake version 4.5.2",
+    "openssl": "OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026)"
+  },
+  "esp_idf": "v6.1.1",
+  "wifi_scan_2g4": "40:65\n6:62\n1:47\n52:34\n1:29\n100:29\n1:24"
+}

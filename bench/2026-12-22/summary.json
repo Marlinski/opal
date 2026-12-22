@@ -1,0 +1,26 @@
+{
+  "hw_reboot_discovery_ms_median": 23.0,
+  "hw_unicast_ack_ms_median": {
+    "A->B 16B": 1.853,
+    "B->A 16B": 1.447,
+    "A->B 64B": 1.9005,
+    "B->A 64B": 1.572,
+    "A->B 160B": 2.1035,
+    "B->A 160B": 1.821
+  },
+  "hw_first_frame_ms": {
+    "A->B": 90.578,
+    "B->A": 1.631
+  },
+  "hw_goodput_mbps_max": 4.1362,
+  "hw_x25519_ms_A": 87.5,
+  "hw_x25519_ms_B": 125.4,
+  "hw_group_delivery": {
+    "A->B": 1.0,
+    "B->A": 0.99
+  },
+  "sim_encounter_ms_median_imax1000": 401.5,
+  "sim_join_ms_median_n23": 24.0,
+  "sim_beacons_per_node_s_n24_k2": 0.5028,
+  "sim_mesh_ms_median_loss30": 206.5
+}

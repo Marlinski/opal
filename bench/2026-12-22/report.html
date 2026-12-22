@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OPAL benchmark 2026-12-22</title><style>
+:root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;
+--s1:#257de0;--s2:#f47230;--ring:#fff;--border:rgba(11,11,11,.10)}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;
+--grid:#303030;--axis:#474747;--s1:#338ced;--s2:#e76624;--ring:#191919;--border:rgba(255,255,255,.10)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:880px;margin:0 auto;padding:40px 24px 80px}
+header h1{font-size:26px;margin:0 0 4px;font-weight:650;letter-spacing:-.01em}
+header p{margin:0;color:var(--ink2)}
+h2{font-size:19px;margin:44px 0 6px;font-weight:620}
+h2+p.lead{margin-top:0;color:var(--ink2)}
+h3{font-size:15px;margin:22px 0 6px;font-weight:620}
+a{color:var(--s1)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:24px 0 8px}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column}
+.tl{font-size:12.5px;color:var(--ink2)}.tv{font-size:24px;font-weight:620;margin:2px 0}.ts{font-size:12px;color:var(--ink2)}
+ul.findings li{margin:4px 0}
+figure{margin:22px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 16px 10px}
+figcaption{display:flex;flex-direction:column;margin-bottom:6px}
+figcaption b{font-weight:620}figcaption span{font-size:13px;color:var(--ink2)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--ink2);margin:4px 0 2px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.key{display:inline-block;width:14px;height:0;border-top:2px solid}
+.key.s1{border-color:var(--s1)}.key.s2{border-color:var(--s2)}.key.ref{border-top:1.5px dashed var(--ink2)}
+.plot{position:relative}
+svg{width:100%;height:auto;display:block;overflow:visible}
+.grid{stroke:var(--grid);stroke-width:1}.axis{stroke:var(--axis);stroke-width:1}
+.tick{fill:var(--ink2);font-size:11.5px;font-variant-numeric:tabular-nums}
+.axlab{fill:var(--ink2);font-size:12px}
+.dlabel{fill:var(--ink);font-size:12px}.dlabel.sec{fill:var(--ink2)}
+.ln{stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.s1.ln,.s1.range{stroke:var(--s1)}.s2.ln,.s2.range{stroke:var(--s2)}
+.range{stroke-width:6;stroke-linecap:round;opacity:.35}
+.dot{stroke:var(--ring);stroke-width:2}.s1.dot{fill:var(--s1)}.s2.dot{fill:var(--s2)}
+.wash{stroke:none;opacity:.10}.s1.wash{fill:var(--s1)}.s2.wash{fill:var(--s2)}
+.refline,.ref,.boundtick{stroke:var(--ink2);stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+.refcurve{stroke:var(--ink2);stroke-width:1.5}
+.maxtick{stroke:var(--ink2);stroke-width:1.5}
+.cross{stroke:var(--axis);stroke-width:1}
+.hit{fill:transparent;cursor:default;outline:none}
+.hit:focus-visible{stroke:var(--ink2);stroke-width:1}
+.tip{position:absolute;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--border);
+border-radius:8px;padding:6px 9px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.12);max-width:300px;z-index:5;display:none}
+p.note{font-size:13px;color:var(--ink2);margin:6px 2px}
+details{margin:4px 2px 4px}summary{cursor:pointer;font-size:13px;color:var(--ink2)}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--grid);vertical-align:top}
+th{font-weight:600;color:var(--ink2)}td{font-variant-numeric:tabular-nums}
+.methods table td:first-child{color:var(--ink2);width:30%}
+ol li,ul li{margin:3px 0}
+pre{overflow-x:auto;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:12.5px}
+footer{margin-top:48px;font-size:13px;color:var(--ink2)}
+</style></head>
+<body><main>
+<header><h1>OPAL benchmark · 2026-12-22</h1>
+<p>Firmware 41164d0 · one ESP32-S3 and one ESP32-C6 on the stock Wi-Fi PHY, plus the host simulator</p></header>
+<div class="tiles"><div class="tile"><span class="tl">Discovery after reboot</span><span class="tv">23 ms</span><span class="ts">hardware, median</span></div><div class="tile"><span class="tl">Unicast to ACK, 16 B</span><span class="tv">1.85 ms</span><span class="ts">hardware, median, A → B</span></div><div class="tile"><span class="tl">Best goodput</span><span class="tv">4.1 Mb/s</span><span class="ts">hardware, 1440 B frames</span></div><div class="tile"><span class="tl">Encounter, Imax 1 s</span><span class="tv">402 ms</span><span class="ts">simulation, median</span></div><div class="tile"><span class="tl">Join a group of 23</span><span class="tv">24 ms</span><span class="ts">simulation, median</span></div></div>
+
+<h2>Findings</h2>
+<ul class="findings"><li><b>This benchmark found a bug, fixed in 41164d0.</b> Under a burst, the core's in-flight table (24 slots indexed by tag modulo 24) was overwritten while the ESP port still held the frames, so their confirms were never delivered; in the ESP port, a confirm dropped on a full event queue left the radio busy for good. Before the fix, a 100-frame burst got 57 confirms and stalled; after it, 9000 of 9000 flood frames were confirmed. A host test now covers it.</li><li><b>Discovery after a reboot takes 23 ms (median) on hardware</b>, 45 ms at worst over 30 reboots: the newcomer beacons at once and A answers because it is missing from A's seen filter.</li><li><b>A unicast frame is acknowledged in 1.5 to 2.1 ms</b> (median, 16 to 160 B). The first frame to a new neighbour takes 91 ms on the S3, almost all of it X25519 (87.5 ms on the S3, 125 ms on the C6): link derivation is the cost of a new link, and the next optimisation to make.</li><li><b>Goodput reaches 4.1 Mb/s from the C6 and 2.7 Mb/s from the S3</b> with 1440-byte frames, against a single-frame ceiling of 5.25 Mb/s at 6 Mb/s. The gap is per-frame software overhead (one frame in flight in the port), about twice as large on the S3; the cause on the S3 is not isolated yet.</li><li><b>Trickle suppression saves half of the beacons and no more</b>: from 8 nodes up, the liveness floor (one beacon every 2·Imax) sets the rate. At 24 nodes, beacons still use only about 0.2 % of the channel.</li><li><b>The seen filter divides mesh formation time under loss by 3 to 6 at the median</b> (20–50 % loss, 200 runs per point) and by 2.5 to 5 at p90. Spurious LOST events are rare below 30 % loss (at most 3 in 200 runs of 60 s) and then grow fast, with or without the filter (44 at 30 %, about 520 at 50 %): the neighbour timeout covers only about five liveness beacons.</li></ul>
+
+<h2>Hardware</h2>
+<p class="lead">Two boards, A and B, each driven over its USB console by <code>tools/hw_bench.py</code>.</p>
+<figure id="f-reboot">
+<figcaption><b>Discovery after a reboot</b><span>Hardware · board B restarts next to A · n = 30</span></figcaption>
+<div class="plot"><svg viewBox="0 0 640 208" role="img" aria-label="Discovery latency after reboot"><line class="cross" x1="0" x2="0" y1="18" y2="162" visibility="hidden"/><line class="axis" x1="58" x2="490" y1="162" y2="162"/>
+<text class="tick" x="58.0" y="180" text-anchor="middle">0</text>
+<text class="tick" x="144.4" y="180" text-anchor="middle">10</text>
+<text class="tick" x="230.8" y="180" text-anchor="middle">20</text>
+<text class="tick" x="317.2" y="180" text-anchor="middle">30</text>
+<text class="tick" x="403.6" y="180" text-anchor="middle">40</text>
+<text class="tick" x="490.0" y="180" text-anchor="middle">50</text>
+<text class="axlab" x="274" y="200" text-anchor="middle">ms from B&#x27;s radio coming up to B listing A</text>
+<text class="axlab" x="14" y="90" text-anchor="middle" transform="rotate(-90 14 90)"></text>
+<circle class="s1 dot" cx="179.0" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="282.6" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="317.2" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="222.2" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="239.4" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="239.4" cy="123.6" r="4"/>
+<circle class="s1 dot" cx="334.5" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="256.7" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="274.0" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="282.6" cy="123.6" r="4"/>
+<circle class="s1 dot" cx="282.6" cy="99.6" r="4"/>
+<circle class="s1 dot" cx="334.5" cy="123.6" r="4"/>
+<circle class="s1 dot" cx="222.2" cy="123.6" r="4"/>
+<circle class="s1 dot" cx="334.5" cy="99.6" r="4"/>
+<circle class="s1 dot" cx="170.3" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="446.8" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="230.8" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="265.4" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="256.7" cy="123.6" r="4"/>
+<circle class="s1 dot" cx="144.4" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="239.4" cy="99.6" r="4"/>
+<circle class="s1 dot" cx="179.0" cy="123.6" r="4"/>
+<circle class="s1 dot" cx="308.6" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="239.4" cy="75.6" r="4"/>
+<circle class="s1 dot" cx="230.8" cy="123.6" r="4"/>
+<circle class="s1 dot" cx="196.2" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="153.0" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="299.9" cy="147.6" r="4"/>
+<circle class="s1 dot" cx="282.6" cy="75.6" r="4"/>
+<circle class="s1 dot" cx="282.6" cy="51.6" r="4"/>
+<line class="refline" x1="256.7" x2="256.7" y1="18" y2="162"/>
+<text class="dlabel sec" x="262.7" y="28">median 23 ms</text><circle class="hit" cx="179.0" cy="147.6" r="12" tabindex="0" data-tip="run 0: 14 ms"/><circle class="hit" cx="282.6" cy="147.6" r="12" tabindex="0" data-tip="run 1: 26 ms"/><circle class="hit" cx="317.2" cy="147.6" r="12" tabindex="0" data-tip="run 2: 30 ms"/><circle class="hit" cx="222.2" cy="147.6" r="12" tabindex="0" data-tip="run 3: 19 ms"/><circle class="hit" cx="239.4" cy="147.6" r="12" tabindex="0" data-tip="run 4: 21 ms"/><circle class="hit" cx="239.4" cy="123.6" r="12" tabindex="0" data-tip="run 5: 21 ms"/><circle class="hit" cx="334.5" cy="147.6" r="12" tabindex="0" data-tip="run 6: 32 ms"/><circle class="hit" cx="256.7" cy="147.6" r="12" tabindex="0" data-tip="run 7: 23 ms"/><circle class="hit" cx="274.0" cy="147.6" r="12" tabindex="0" data-tip="run 8: 25 ms"/><circle class="hit" cx="282.6" cy="123.6" r="12" tabindex="0" data-tip="run 9: 26 ms"/><circle class="hit" cx="282.6" cy="99.6" r="12" tabindex="0" data-tip="run 10: 26 ms"/><circle class="hit" cx="334.5" cy="123.6" r="12" tabindex="0" data-tip="run 11: 32 ms"/><circle class="hit" cx="222.2" cy="123.6" r="12" tabindex="0" data-tip="run 12: 19 ms"/><circle class="hit" cx="334.5" cy="99.6" r="12" tabindex="0" data-tip="run 13: 32 ms"/><circle class="hit" cx="170.3" cy="147.6" r="12" tabindex="0" data-tip="run 14: 13 ms"/><circle class="hit" cx="446.8" cy="147.6" r="12" tabindex="0" data-tip="run 15: 45 ms"/><circle class="hit" cx="230.8" cy="147.6" r="12" tabindex="0" data-tip="run 16: 20 ms"/><circle class="hit" cx="265.4" cy="147.6" r="12" tabindex="0" data-tip="run 17: 24 ms"/><circle class="hit" cx="256.7" cy="123.6" r="12" tabindex="0" data-tip="run 18: 23 ms"/><circle class="hit" cx="144.4" cy="147.6" r="12" tabindex="0" data-tip="run 19: 10 ms"/><circle class="hit" cx="239.4" cy="99.6" r="12" tabindex="0" data-tip="run 20: 21 ms"/><circle class="hit" cx="179.0" cy="123.6" r="12" tabindex="0" data-tip="run 21: 14 ms"/><circle class="hit" cx="308.6" cy="147.6" r="12" tabindex="0" data-tip="run 22: 29 ms"/><circle class="hit" cx="239.4" cy="75.6" r="12" tabindex="0" data-tip="run 23: 21 ms"/><circle class="hit" cx="230.8" cy="123.6" r="12" tabindex="0" data-tip="run 24: 20 ms"/><circle class="hit" cx="196.2" cy="147.6" r="12" tabindex="0" data-tip="run 25: 16 ms"/><circle class="hit" cx="153.0" cy="147.6" r="12" tabindex="0" data-tip="run 26: 11 ms"/><circle class="hit" cx="299.9" cy="147.6" r="12" tabindex="0" data-tip="run 27: 28 ms"/><circle class="hit" cx="282.6" cy="75.6" r="12" tabindex="0" data-tip="run 28: 26 ms"/><circle class="hit" cx="282.6" cy="51.6" r="12" tabindex="0" data-tip="run 29: 26 ms"/></svg></div>
+<p class="note">p10 13.9 ms · median 23.0 ms · p90 32.0 ms · max 45.0 ms. Both timestamps on B's clock (esp_log_timestamp, 1 ms).</p>
+<details><summary>Table</summary><table><thead><tr><th>run</th><th>radio up (ms since boot)</th><th>A listed (ms since boot)</th><th>latency (ms)</th></tr></thead><tbody><tr><td>0</td><td>660</td><td>674</td><td>14</td></tr><tr><td>1</td><td>663</td><td>689</td><td>26</td></tr><tr><td>2</td><td>659</td><td>689</td><td>30</td></tr><tr><td>3</td><td>666</td><td>685</td><td>19</td></tr><tr><td>4</td><td>664</td><td>685</td><td>21</td></tr><tr><td>5</td><td>663</td><td>684</td><td>21</td></tr><tr><td>6</td><td>664</td><td>696</td><td>32</td></tr><tr><td>7</td><td>663</td><td>686</td><td>23</td></tr><tr><td>8</td><td>664</td><td>689</td><td>25</td></tr><tr><td>9</td><td>664</td><td>690</td><td>26</td></tr><tr><td>10</td><td>663</td><td>689</td><td>26</td></tr><tr><td>11</td><td>663</td><td>695</td><td>32</td></tr><tr><td>12</td><td>663</td><td>682</td><td>19</td></tr><tr><td>13</td><td>664</td><td>696</td><td>32</td></tr><tr><td>14</td><td>664</td><td>677</td><td>13</td></tr><tr><td>15</td><td>664</td><td>709</td><td>45</td></tr><tr><td>16</td><td>662</td><td>682</td><td>20</td></tr><tr><td>17</td><td>663</td><td>687</td><td>24</td></tr><tr><td>18</td><td>664</td><td>687</td><td>23</td></tr><tr><td>19</td><td>663</td><td>673</td><td>10</td></tr><tr><td>20</td><td>662</td><td>683</td><td>21</td></tr><tr><td>21</td><td>664</td><td>678</td><td>14</td></tr><tr><td>22</td><td>664</td><td>693</td><td>29</td></tr><tr><td>23</td><td>663</td><td>684</td><td>21</td></tr><tr><td>24</td><td>663</td><td>683</td><td>20</td></tr><tr><td>25</td><td>663</td><td>679</td><td>16</td></tr><tr><td>26</td><td>664</td><td>675</td><td>11</td></tr><tr><td>27</td><td>662</td><td>690</td><td>28</td></tr><tr><td>28</td><td>663</td><td>689</td><td>26</td></tr><tr><td>29</td><td>663</td><td>689</td><td>26</td></tr></tbody></table></details>
+</figure>
+<figure id="f-unicast">
+<figcaption><b>Unicast latency to the link-layer ACK</b><span>Hardware · one frame at a time · dot = median, bar = p10–p90</span></figcaption>
+<div class="legend"><span><i class="key s1"></i>A → B (S3 sends)</span><span><i class="key s2"></i>B → A (C6 sends)</span></div><div class="plot"><svg viewBox="0 0 640 214" role="img" aria-label="Unicast ACK latency"><line class="cross" x1="0" x2="0" y1="18" y2="168" visibility="hidden"/><line class="axis" x1="58" x2="490" y1="168" y2="168"/>
+<text class="tick" x="58.0" y="186" text-anchor="middle">0</text>
+<text class="tick" x="181.4" y="186" text-anchor="middle">2</text>
+<text class="tick" x="304.9" y="186" text-anchor="middle">4</text>
+<text class="tick" x="428.3" y="186" text-anchor="middle">6</text>
+<text class="axlab" x="274" y="206" text-anchor="middle">ms from opal_send() to the 802.11 ACK confirm (sender&#x27;s clock)</text>
+<text class="axlab" x="14" y="93" text-anchor="middle" transform="rotate(-90 14 93)"></text>
+<text class="tick" x="50" y="47.0" text-anchor="end">16 B</text>
+<line class="s1 range" x1="166.6" x2="266.4" y1="36.0" y2="36.0"/>
+<circle class="s1 dot" cx="172.4" cy="36.0" r="4"/>
+<line class="s2 range" x1="146.4" x2="154.5" y1="50.0" y2="50.0"/>
+<circle class="s2 dot" cx="147.3" cy="50.0" r="4"/>
+<text class="tick" x="50" y="97.0" text-anchor="end">64 B</text>
+<line class="s1 range" x1="173.5" x2="250.3" y1="86.0" y2="86.0"/>
+<circle class="s1 dot" cx="175.3" cy="86.0" r="4"/>
+<line class="s2 range" x1="153.7" x2="161.6" y1="100.0" y2="100.0"/>
+<circle class="s2 dot" cx="155.0" cy="100.0" r="4"/>
+<text class="tick" x="50" y="147.0" text-anchor="end">160 B</text>
+<line class="s1 range" x1="184.9" x2="254.4" y1="136.0" y2="136.0"/>
+<circle class="s1 dot" cx="187.8" cy="136.0" r="4"/>
+<line class="s2 range" x1="169.4" x2="176.9" y1="150.0" y2="150.0"/>
+<circle class="s2 dot" cx="170.4" cy="150.0" r="4"/><circle class="hit" cx="172.4" cy="36.0" r="12" tabindex="0" data-tip="A-&gt;B, 16 B: median 1.85 ms, p10–p90 1.76–3.38 ms, n = 99"/><circle class="hit" cx="147.3" cy="50.0" r="12" tabindex="0" data-tip="B-&gt;A, 16 B: median 1.45 ms, p10–p90 1.43–1.56 ms, n = 99"/><circle class="hit" cx="175.3" cy="86.0" r="12" tabindex="0" data-tip="A-&gt;B, 64 B: median 1.90 ms, p10–p90 1.87–3.12 ms, n = 100"/><circle class="hit" cx="155.0" cy="100.0" r="12" tabindex="0" data-tip="B-&gt;A, 64 B: median 1.57 ms, p10–p90 1.55–1.68 ms, n = 100"/><circle class="hit" cx="187.8" cy="136.0" r="12" tabindex="0" data-tip="A-&gt;B, 160 B: median 2.10 ms, p10–p90 2.06–3.18 ms, n = 100"/><circle class="hit" cx="170.4" cy="150.0" r="12" tabindex="0" data-tip="B-&gt;A, 160 B: median 1.82 ms, p10–p90 1.80–1.93 ms, n = 100"/></svg></div>
+<p class="note">The first frame to a new neighbour also derives the link key (X25519, HKDF) and is left out of the chart: A->B: 91 ms · B->A: 2 ms. B's first frame is fast because B had already derived the key when it decrypted A's.</p>
+<details><summary>Table</summary><table><thead><tr><th>direction</th><th>payload (B)</th><th>n</th><th>p10 (ms)</th><th>median (ms)</th><th>p90 (ms)</th><th>max (ms)</th></tr></thead><tbody><tr><td>A-&gt;B</td><td>16</td><td>99</td><td>1.76</td><td>1.85</td><td>3.38</td><td>7.94</td></tr><tr><td>B-&gt;A</td><td>16</td><td>99</td><td>1.43</td><td>1.45</td><td>1.56</td><td>2.19</td></tr><tr><td>A-&gt;B</td><td>64</td><td>100</td><td>1.87</td><td>1.90</td><td>3.12</td><td>8.00</td></tr><tr><td>B-&gt;A</td><td>64</td><td>100</td><td>1.55</td><td>1.57</td><td>1.68</td><td>3.34</td></tr><tr><td>A-&gt;B</td><td>160</td><td>100</td><td>2.06</td><td>2.10</td><td>3.18</td><td>7.21</td></tr><tr><td>B-&gt;A</td><td>160</td><td>100</td><td>1.80</td><td>1.82</td><td>1.93</td><td>3.62</td></tr></tbody></table></details>
+</figure>
+<figure id="f-goodput">
+<figcaption><b>Unicast goodput</b><span>Hardware · bursts of 300 acknowledged frames · median of 3 bursts per point</span></figcaption>
+<div class="legend"><span><i class="key s1"></i>A → B (S3 sends)</span><span><i class="key s2"></i>B → A (C6 sends)</span><span><i class="key ref"></i>model ceiling</span></div><div class="plot"><svg viewBox="0 0 640 300" role="img" aria-label="Goodput against payload size"><line class="cross" x1="0" x2="0" y1="18" y2="254" visibility="hidden"/><line class="grid" x1="58" x2="490" y1="254.0" y2="254.0"/>
+<text class="tick" x="50" y="258.0" text-anchor="end">0</text>
+<line class="grid" x1="58" x2="490" y1="175.3" y2="175.3"/>
+<text class="tick" x="50" y="179.3" text-anchor="end">2</text>
+<line class="grid" x1="58" x2="490" y1="96.7" y2="96.7"/>
+<text class="tick" x="50" y="100.7" text-anchor="end">4</text>
+<line class="grid" x1="58" x2="490" y1="18.0" y2="18.0"/>
+<text class="tick" x="50" y="22.0" text-anchor="end">6</text>
+<line class="axis" x1="58" x2="490" y1="254" y2="254"/>
+<text class="tick" x="58.0" y="272" text-anchor="middle">0</text>
+<text class="tick" x="130.0" y="272" text-anchor="middle">250</text>
+<text class="tick" x="202.0" y="272" text-anchor="middle">500</text>
+<text class="tick" x="274.0" y="272" text-anchor="middle">750</text>
+<text class="tick" x="346.0" y="272" text-anchor="middle">1 000</text>
+<text class="tick" x="418.0" y="272" text-anchor="middle">1 250</text>
+<text class="tick" x="490.0" y="272" text-anchor="middle">1 500</text>
+<text class="axlab" x="274" y="292" text-anchor="middle">payload bytes per frame</text>
+<text class="axlab" x="14" y="136" text-anchor="middle" transform="rotate(-90 14 136)">goodput (Mb/s)</text>
+<path class="refcurve ref" d="M62.6,236.8 L64.9,229.3 L67.2,222.3 L69.5,215.3 L71.8,209.2 L74.1,203.6 L76.4,197.7 L78.7,192.7 L81.0,188.0 L83.3,182.9 L85.6,178.8 L88.0,174.9 L90.3,170.4 L92.6,166.9 L94.9,163.6 L97.2,159.6 L99.5,156.7 L101.8,153.8 L104.1,150.3 L106.4,147.7 L108.7,145.3 L111.0,142.1 L113.3,139.9 L115.6,137.8 L117.9,134.9 L120.2,133.0 L122.5,131.1 L124.8,128.5 L127.1,126.8 L129.4,125.1 L131.7,122.7 L134.0,121.2 L136.3,119.7 L138.6,117.5 L140.9,116.2 L143.2,114.9 L145.6,112.8 L147.9,111.6 L150.2,110.5 L152.5,108.5 L154.8,107.5 L157.1,106.4 L159.4,104.6 L161.7,103.7 L164.0,102.7 L166.3,101.0 L168.6,100.2 L170.9,99.3 L173.2,97.7 L175.5,97.0 L177.8,96.2 L180.1,94.7 L182.4,94.0 L184.7,93.3 L187.0,91.9 L189.3,91.2 L191.6,90.6 L193.9,89.2 L196.2,88.7 L198.5,88.1 L200.8,86.8 L203.2,86.3 L205.5,85.7 L207.8,84.5 L210.1,84.0 L212.4,83.5 L214.7,82.4 L217.0,81.9 L219.3,81.5 L221.6,80.4 L223.9,80.0 L226.2,79.6 L228.5,78.5 L230.8,78.1 L233.1,77.8 L235.4,76.7 L237.7,76.4 L240.0,76.0 L242.3,75.1 L244.6,74.7 L246.9,74.4 L249.2,73.5 L251.5,73.2 L253.8,72.9 L256.1,72.0 L258.4,71.7 L260.8,71.4 L263.1,70.6 L265.4,70.3 L267.7,70.1 L270.0,69.2 L272.3,69.0 L274.6,68.8 L276.9,68.0 L279.2,67.7 L281.5,67.5 L283.8,66.8 L286.1,66.5 L288.4,66.3 L290.7,65.6 L293.0,65.4 L295.3,65.2 L297.6,64.5 L299.9,64.3 L302.2,64.1 L304.5,63.4 L306.8,63.3 L309.1,63.1 L311.4,62.4 L313.7,62.3 L316.0,62.1 L318.4,61.5 L320.7,61.3 L323.0,61.2 L325.3,60.6 L327.6,60.4 L329.9,60.3 L332.2,59.7 L334.5,59.5 L336.8,59.4 L339.1,58.8 L341.4,58.7 L343.7,58.6 L346.0,58.0 L348.3,57.9 L350.6,57.8 L352.9,57.2 L355.2,57.1 L357.5,57.0 L359.8,56.5 L362.1,56.4 L364.4,56.3 L366.7,55.7 L369.0,55.7 L371.3,55.6 L373.6,55.1 L376.0,55.0 L378.3,54.9 L380.6,54.4 L382.9,54.3 L385.2,54.2 L387.5,53.7 L389.8,53.7 L392.1,53.6 L394.4,53.1 L396.7,53.1 L399.0,53.0 L401.3,52.5 L403.6,52.5 L405.9,52.4 L408.2,51.9 L410.5,51.9 L412.8,51.8 L415.1,51.4 L417.4,51.3 L419.7,51.3 L422.0,50.8 L424.3,50.8 L426.6,50.7 L428.9,50.3 L431.2,50.2 L433.6,50.2 L435.9,49.8 L438.2,49.7 L440.5,49.7 L442.8,49.3 L445.1,49.2 L447.4,49.2 L449.7,48.8 L452.0,48.8 L454.3,48.7 L456.6,48.3 L458.9,48.3 L461.2,48.3 L463.5,47.9 L465.8,47.9 L468.1,47.8 L470.4,47.4 L472.7,47.4" fill="none"/>
+<text class="dlabel sec" x="480.7" y="51.4" text-anchor="start">single-frame ceiling (model)</text>
+<path class="s1 ln" d="M62.6,251.3 L94.9,234.2 L205.5,188.1 L352.9,167.0 L472.7,147.5" fill="none"/>
+<circle class="s1 dot" cx="62.6" cy="251.3" r="4"/>
+<circle class="s1 dot" cx="94.9" cy="234.2" r="4"/>
+<circle class="s1 dot" cx="205.5" cy="188.1" r="4"/>
+<circle class="s1 dot" cx="352.9" cy="167.0" r="4"/>
+<circle class="s1 dot" cx="472.7" cy="147.5" r="4"/>
+<text class="dlabel" x="480.7" y="151.5" text-anchor="start">A → B  2.7 Mb/s</text>
+<path class="s2 ln" d="M62.6,248.2 L94.9,214.2 L205.5,152.4 L352.9,111.4 L472.7,91.3" fill="none"/>
+<circle class="s2 dot" cx="62.6" cy="248.2" r="4"/>
+<circle class="s2 dot" cx="94.9" cy="214.2" r="4"/>
+<circle class="s2 dot" cx="205.5" cy="152.4" r="4"/>
+<circle class="s2 dot" cx="352.9" cy="111.4" r="4"/>
+<circle class="s2 dot" cx="472.7" cy="91.3" r="4"/>
+<text class="dlabel" x="480.7" y="95.3" text-anchor="start">B → A  4.1 Mb/s</text><rect class="hit band" x="58.0" y="18" width="20.7" height="236" tabindex="0" data-x="62.6" data-tip="16 B · A → B 0.07 Mb/s · B → A 0.15 Mb/s · model 0.44 Mb/s"/><rect class="hit band" x="78.7" y="18" width="71.4" height="236" tabindex="0" data-x="94.9" data-tip="128 B · A → B 0.50 Mb/s · B → A 1.01 Mb/s · model 2.30 Mb/s"/><rect class="hit band" x="150.2" y="18" width="129.0" height="236" tabindex="0" data-x="205.5" data-tip="512 B · A → B 1.68 Mb/s · B → A 2.58 Mb/s · model 4.28 Mb/s"/><rect class="hit band" x="279.2" y="18" width="133.6" height="236" tabindex="0" data-x="352.9" data-tip="1024 B · A → B 2.21 Mb/s · B → A 3.63 Mb/s · model 5.00 Mb/s"/><rect class="hit band" x="412.8" y="18" width="77.2" height="236" tabindex="0" data-x="472.7" data-tip="1440 B · A → B 2.71 Mb/s · B → A 4.14 Mb/s · model 5.25 Mb/s"/></svg></div>
+<p class="note">9000 of 9000 frames acknowledged. Goodput counts user payload only. The model is one DATA/ACK exchange at 6 Mb/s ERP-OFDM with the mean backoff and no contention; its gap to the measurements is per-frame software overhead, about 568 µs on the C6 and 1 600 µs on the S3 (port sends one frame at a time and waits for its confirm).</p>
+<details><summary>Table</summary><table><thead><tr><th>direction</th><th>payload (B)</th><th>burst</th><th>sent</th><th>acked</th><th>failed</th><th>received</th><th>time (ms)</th><th>goodput (Mb/s)</th></tr></thead><tbody><tr><td>A-&gt;B</td><td>16</td><td>0</td><td>300</td><td>300</td><td>0</td><td>300</td><td>564.8</td><td>0.07</td></tr><tr><td>A-&gt;B</td><td>16</td><td>1</td><td>300</td><td>300</td><td>0</td><td>300</td><td>582.5</td><td>0.07</td></tr><tr><td>A-&gt;B</td><td>16</td><td>2</td><td>300</td><td>300</td><td>0</td><td>300</td><td>567.8</td><td>0.07</td></tr><tr><td>A-&gt;B</td><td>128</td><td>0</td><td>300</td><td>300</td><td>0</td><td>300</td><td>624.7</td><td>0.49</td></tr><tr><td>A-&gt;B</td><td>128</td><td>1</td><td>300</td><td>300</td><td>0</td><td>300</td><td>610.6</td><td>0.50</td></tr><tr><td>A-&gt;B</td><td>128</td><td>2</td><td>300</td><td>300</td><td>0</td><td>300</td><td>601.5</td><td>0.51</td></tr><tr><td>A-&gt;B</td><td>512</td><td>0</td><td>300</td><td>300</td><td>0</td><td>300</td><td>733.3</td><td>1.68</td></tr><tr><td>A-&gt;B</td><td>512</td><td>1</td><td>300</td><td>300</td><td>0</td><td>300</td><td>723.0</td><td>1.70</td></tr><tr><td>A-&gt;B</td><td>512</td><td>2</td><td>300</td><td>300</td><td>0</td><td>300</td><td>746.4</td><td>1.65</td></tr><tr><td>A-&gt;B</td><td>1024</td><td>0</td><td>300</td><td>300</td><td>0</td><td>300</td><td>1 132.7</td><td>2.17</td></tr><tr><td>A-&gt;B</td><td>1024</td><td>1</td><td>300</td><td>300</td><td>0</td><td>300</td><td>1 111.4</td><td>2.21</td></tr><tr><td>A-&gt;B</td><td>1024</td><td>2</td><td>300</td><td>300</td><td>0</td><td>300</td><td>1 102.9</td><td>2.23</td></tr><tr><td>A-&gt;B</td><td>1440</td><td>0</td><td>300</td><td>300</td><td>0</td><td>300</td><td>1 276.0</td><td>2.71</td></tr><tr><td>A-&gt;B</td><td>1440</td><td>1</td><td>300</td><td>300</td><td>0</td><td>300</td><td>1 280.9</td><td>2.70</td></tr><tr><td>A-&gt;B</td><td>1440</td><td>2</td><td>300</td><td>300</td><td>0</td><td>300</td><td>1 262.9</td><td>2.74</td></tr><tr><td>B-&gt;A</td><td>16</td><td>0</td><td>300</td><td>300</td><td>0</td><td>300</td><td>267.8</td><td>0.14</td></tr><tr><td>B-&gt;A</td><td>16</td><td>1</td><td>300</td><td>300</td><td>0</td><td>300</td><td>254.6</td><td>0.15</td></tr><tr><td>B-&gt;A</td><td>16</td><td>2</td><td>300</td><td>300</td><td>0</td><td>300</td><td>258.4</td><td>0.15</td></tr><tr><td>B-&gt;A</td><td>128</td><td>0</td><td>300</td><td>300</td><td>0</td><td>300</td><td>302.8</td><td>1.01</td></tr><tr><td>B-&gt;A</td><td>128</td><td>1</td><td>300</td><td>300</td><td>0</td><td>300</td><td>308.1</td><td>1.00</td></tr><tr><td>B-&gt;A</td><td>128</td><td>2</td><td>300</td><td>300</td><td>0</td><td>300</td><td>303.3</td><td>1.01</td></tr><tr><td>B-&gt;A</td><td>512</td><td>0</td><td>300</td><td>300</td><td>0</td><td>300</td><td>473.5</td><td>2.60</td></tr><tr><td>B-&gt;A</td><td>512</td><td>1</td><td>300</td><td>300</td><td>0</td><td>300</td><td>475.5</td><td>2.58</td></tr><tr><td>B-&gt;A</td><td>512</td><td>2</td><td>300</td><td>300</td><td>0</td><td>300</td><td>482.3</td><td>2.55</td></tr><tr><td>B-&gt;A</td><td>1024</td><td>0</td><td>300</td><td>300</td><td>0</td><td>300</td><td>674.4</td><td>3.64</td></tr><tr><td>B-&gt;A</td><td>1024</td><td>1</td><td>300</td><td>300</td><td>0</td><td>300</td><td>677.7</td><td>3.63</td></tr><tr><td>B-&gt;A</td><td>1024</td><td>2</td><td>300</td><td>300</td><td>0</td><td>300</td><td>680.7</td><td>3.61</td></tr><tr><td>B-&gt;A</td><td>1440</td><td>0</td><td>300</td><td>300</td><td>0</td><td>300</td><td>852.6</td><td>4.05</td></tr><tr><td>B-&gt;A</td><td>1440</td><td>1</td><td>300</td><td>300</td><td>0</td><td>300</td><td>835.5</td><td>4.14</td></tr><tr><td>B-&gt;A</td><td>1440</td><td>2</td><td>300</td><td>300</td><td>0</td><td>300</td><td>820.5</td><td>4.21</td></tr></tbody></table></details>
+</figure>
+<h3>Other measurements</h3>
+<table><thead><tr><th>measurement</th><th>result</th><th>detail</th></tr></thead><tbody><tr><td>Crypto self-test, board A (esp32s3 rev 0.2)</td><td>pass</td><td>5 runs</td></tr><tr><td>X25519 scalar multiplication, board A</td><td>87.5 ms</td><td>median of 5, range 87.4–87.6</td></tr><tr><td>Crypto self-test, board B (esp32c6 rev 0.2)</td><td>pass</td><td>5 runs</td></tr><tr><td>X25519 scalar multiplication, board B</td><td>125.4 ms</td><td>median of 5, range 125.1–125.7</td></tr><tr><td>Public group frames, A → B</td><td>300/300 received</td><td>no ACK, no retransmission, one every 20 ms</td></tr><tr><td>Public group frames, B → A</td><td>297/300 received</td><td>no ACK, no retransmission, one every 20 ms</td></tr><tr><td>Attribute change, A publishes → B reports</td><td>52.5 ms</td><td>median of 30, p90 103 ms; host clock, includes two USB serial links</td></tr></tbody></table>
+
+<h2>Simulation</h2>
+<p class="lead">The same protocol core, compiled for the host and run in <code>tests/host/sim.c</code>: ideal MAC (1 ms per frame,
+no collisions, no backoff), independent per-receiver loss, simulated 1 ms clock.</p>
+<figure id="f-encounter">
+<figcaption><b>Two settled nodes come into range</b><span>Simulation · dot = median, bar = p10–p90, short tick = max, tall dashed tick = 1.5·Imax · 300 encounters per setting</span></figcaption>
+<div class="plot"><svg viewBox="0 0 640 254" role="img" aria-label="Encounter latency by Imax"><line class="cross" x1="0" x2="0" y1="18" y2="208" visibility="hidden"/><line class="axis" x1="58" x2="490" y1="208" y2="208"/>
+<text class="tick" x="58.0" y="226" text-anchor="middle">0</text>
+<text class="tick" x="202.0" y="226" text-anchor="middle">1 000</text>
+<text class="tick" x="346.0" y="226" text-anchor="middle">2 000</text>
+<text class="tick" x="490.0" y="226" text-anchor="middle">3 000</text>
+<text class="axlab" x="274" y="246" text-anchor="middle">ms until both settled nodes list each other</text>
+<text class="axlab" x="14" y="113" text-anchor="middle" transform="rotate(-90 14 113)"></text>
+<text class="tick" x="50" y="45.8" text-anchor="end">Imax 250</text>
+<line class="s1 range" x1="61.2" x2="86.7" y1="41.8" y2="41.8"/>
+<line class="maxtick" x1="98.0" x2="98.0" y1="34.8" y2="48.8"/>
+<line class="boundtick" x1="112.0" x2="112.0" y1="30.8" y2="52.8"/>
+<circle class="s1 dot" cx="72.1" cy="41.8" r="4"/>
+<text class="tick" x="50" y="93.2" text-anchor="end">Imax 500</text>
+<line class="s1 range" x1="63.6" x2="113.5" y1="89.2" y2="89.2"/>
+<line class="maxtick" x1="149.3" x2="149.3" y1="82.2" y2="96.2"/>
+<line class="boundtick" x1="166.0" x2="166.0" y1="78.2" y2="100.2"/>
+<circle class="s1 dot" cx="86.9" cy="89.2" r="4"/>
+<text class="tick" x="50" y="140.8" text-anchor="end">Imax 1000</text>
+<line class="s1 range" x1="68.6" x2="170.9" y1="136.8" y2="136.8"/>
+<line class="maxtick" x1="237.7" x2="237.7" y1="129.8" y2="143.8"/>
+<line class="boundtick" x1="274.0" x2="274.0" y1="125.8" y2="147.8"/>
+<circle class="s1 dot" cx="115.8" cy="136.8" r="4"/>
+<text class="tick" x="50" y="188.2" text-anchor="end">Imax 2000</text>
+<line class="s1 range" x1="70.1" x2="259.9" y1="184.2" y2="184.2"/>
+<line class="maxtick" x1="443.8" x2="443.8" y1="177.2" y2="191.2"/>
+<line class="boundtick" x1="490.0" x2="490.0" y1="173.2" y2="195.2"/>
+<circle class="s1 dot" cx="124.2" cy="184.2" r="4"/><circle class="hit" cx="72.1" cy="41.8" r="12" tabindex="0" data-tip="Imax 250 ms: median 98 ms, p10–p90 22–199, max 278, bound 1.5·Imax = 375 ms, n = 300"/><circle class="hit" cx="86.9" cy="89.2" r="12" tabindex="0" data-tip="Imax 500 ms: median 201 ms, p10–p90 39–385, max 634, bound 1.5·Imax = 750 ms, n = 300"/><circle class="hit" cx="115.8" cy="136.8" r="12" tabindex="0" data-tip="Imax 1000 ms: median 402 ms, p10–p90 74–784, max 1248, bound 1.5·Imax = 1500 ms, n = 300"/><circle class="hit" cx="124.2" cy="184.2" r="12" tabindex="0" data-tip="Imax 2000 ms: median 460 ms, p10–p90 84–1402, max 2679, bound 1.5·Imax = 3000 ms, n = 300"/></svg></div>
+<p class="note">Neither node is new to the other's Trickle timer, so discovery waits for the next beacon: latency scales with Imax. The default is Imax = 1000 ms.</p>
+<details><summary>Table</summary><table><thead><tr><th>Imax (ms)</th><th>n</th><th>p10 (ms)</th><th>median (ms)</th><th>p90 (ms)</th><th>max (ms)</th><th>1.5·Imax (ms)</th><th>runs above</th></tr></thead><tbody><tr><td>250</td><td>300</td><td>21.9</td><td>98.0</td><td>199</td><td>278</td><td>375</td><td>0</td></tr><tr><td>500</td><td>300</td><td>38.9</td><td>201</td><td>385</td><td>634</td><td>750</td><td>0</td></tr><tr><td>1000</td><td>300</td><td>73.8</td><td>402</td><td>784</td><td>1 248</td><td>1 500</td><td>0</td></tr><tr><td>2000</td><td>300</td><td>84.0</td><td>460</td><td>1 402</td><td>2 679</td><td>3 000</td><td>0</td></tr></tbody></table></details>
+</figure>
+<figure id="f-join">
+<figcaption><b>A newcomer joins a settled group</b><span>Simulation · line = median, band = p10–p90 · 30 runs per size</span></figcaption>
+<div class="plot"><svg viewBox="0 0 640 300" role="img" aria-label="Join latency against group size"><line class="cross" x1="0" x2="0" y1="18" y2="254" visibility="hidden"/><line class="grid" x1="58" x2="490" y1="254.0" y2="254.0"/>
+<text class="tick" x="50" y="258.0" text-anchor="end">0</text>
+<line class="grid" x1="58" x2="490" y1="195.0" y2="195.0"/>
+<text class="tick" x="50" y="199.0" text-anchor="end">10</text>
+<line class="grid" x1="58" x2="490" y1="136.0" y2="136.0"/>
+<text class="tick" x="50" y="140.0" text-anchor="end">20</text>
+<line class="grid" x1="58" x2="490" y1="77.0" y2="77.0"/>
+<text class="tick" x="50" y="81.0" text-anchor="end">30</text>
+<line class="grid" x1="58" x2="490" y1="18.0" y2="18.0"/>
+<text class="tick" x="50" y="22.0" text-anchor="end">40</text>
+<line class="axis" x1="58" x2="490" y1="254" y2="254"/>
+<text class="tick" x="58.0" y="272" text-anchor="middle">0</text>
+<text class="tick" x="130.0" y="272" text-anchor="middle">4</text>
+<text class="tick" x="202.0" y="272" text-anchor="middle">8</text>
+<text class="tick" x="274.0" y="272" text-anchor="middle">12</text>
+<text class="tick" x="346.0" y="272" text-anchor="middle">16</text>
+<text class="tick" x="418.0" y="272" text-anchor="middle">20</text>
+<text class="tick" x="490.0" y="272" text-anchor="middle">24</text>
+<text class="axlab" x="274" y="292" text-anchor="middle">nodes already settled</text>
+<text class="axlab" x="14" y="136" text-anchor="middle" transform="rotate(-90 14 136)">ms to a full mesh</text>
+<path class="s1 wash" d="M76.0,106.5 L94.0,105.9 L130.0,99.4 L202.0,88.8 L274.0,88.8 L346.0,88.8 L472.0,82.9 L472.0,124.8 L346.0,124.8 L274.0,130.7 L202.0,136.6 L130.0,154.9 L94.0,172.0 L76.0,201.5 Z"/>
+<path class="s1 ln" d="M76.0,153.7 L94.0,124.2 L130.0,124.2 L202.0,118.3 L274.0,115.3 L346.0,112.4 L472.0,112.4" fill="none"/>
+<circle class="s1 dot" cx="76.0" cy="153.7" r="4"/>
+<circle class="s1 dot" cx="94.0" cy="124.2" r="4"/>
+<circle class="s1 dot" cx="130.0" cy="124.2" r="4"/>
+<circle class="s1 dot" cx="202.0" cy="118.3" r="4"/>
+<circle class="s1 dot" cx="274.0" cy="115.3" r="4"/>
+<circle class="s1 dot" cx="346.0" cy="112.4" r="4"/>
+<circle class="s1 dot" cx="472.0" cy="112.4" r="4"/>
+<text class="dlabel" x="480.0" y="116.4" text-anchor="start">median 24 ms</text><rect class="hit band" x="58.0" y="18" width="27.0" height="236" tabindex="0" data-x="76.0" data-tip="1 settled + 1 newcomer: median 17 ms, p10–p90 9–25 ms, max 30, n = 30"/><rect class="hit band" x="85.0" y="18" width="27.0" height="236" tabindex="0" data-x="94.0" data-tip="2 settled + 1 newcomer: median 22 ms, p10–p90 14–25 ms, max 28, n = 30"/><rect class="hit band" x="112.0" y="18" width="54.0" height="236" tabindex="0" data-x="130.0" data-tip="4 settled + 1 newcomer: median 22 ms, p10–p90 17–26 ms, max 30, n = 30"/><rect class="hit band" x="166.0" y="18" width="72.0" height="236" tabindex="0" data-x="202.0" data-tip="8 settled + 1 newcomer: median 23 ms, p10–p90 20–28 ms, max 30, n = 30"/><rect class="hit band" x="238.0" y="18" width="72.0" height="236" tabindex="0" data-x="274.0" data-tip="12 settled + 1 newcomer: median 24 ms, p10–p90 21–28 ms, max 29, n = 30"/><rect class="hit band" x="310.0" y="18" width="99.0" height="236" tabindex="0" data-x="346.0" data-tip="16 settled + 1 newcomer: median 24 ms, p10–p90 22–28 ms, max 30, n = 30"/><rect class="hit band" x="409.0" y="18" width="81.0" height="236" tabindex="0" data-x="472.0" data-tip="23 settled + 1 newcomer: median 24 ms, p10–p90 22–29 ms, max 30, n = 30"/></svg></div>
+<p class="note">The newcomer beacons within 10 ms of starting; everyone who does not know it answers within 2–20 ms. Latency does not grow with the group.</p>
+<details><summary>Table</summary><table><thead><tr><th>settled nodes</th><th>n</th><th>p10 (ms)</th><th>median (ms)</th><th>p90 (ms)</th><th>max (ms)</th></tr></thead><tbody><tr><td>1</td><td>30</td><td>8.90</td><td>17.0</td><td>25.0</td><td>30.0</td></tr><tr><td>2</td><td>30</td><td>13.9</td><td>22.0</td><td>25.1</td><td>28.0</td></tr><tr><td>4</td><td>30</td><td>16.8</td><td>22.0</td><td>26.2</td><td>30.0</td></tr><tr><td>8</td><td>30</td><td>19.9</td><td>23.0</td><td>28.0</td><td>30.0</td></tr><tr><td>12</td><td>30</td><td>20.9</td><td>23.5</td><td>28.0</td><td>29.0</td></tr><tr><td>16</td><td>30</td><td>21.9</td><td>24.0</td><td>28.0</td><td>30.0</td></tr><tr><td>23</td><td>30</td><td>21.9</td><td>24.0</td><td>29.0</td><td>30.0</td></tr></tbody></table></details>
+</figure>
+<figure id="f-density">
+<figcaption><b>Beacon load against density</b><span>Simulation · steady state over 60 s after 20 s settling · mean of 3 runs · 0 spurious LOST events</span></figcaption>
+<div class="legend"><span><i class="key s1"></i>k = 2 (default)</span><span><i class="key s2"></i>k = 0, no suppression</span><span><i class="key ref"></i>liveness floor</span></div><div class="plot"><svg viewBox="0 0 640 300" role="img" aria-label="Beacon rate against density"><line class="cross" x1="0" x2="0" y1="18" y2="254" visibility="hidden"/><line class="grid" x1="58" x2="490" y1="254.0" y2="254.0"/>
+<text class="tick" x="50" y="258.0" text-anchor="end">0</text>
+<line class="grid" x1="58" x2="490" y1="204.8" y2="204.8"/>
+<text class="tick" x="50" y="208.8" text-anchor="end">0.25</text>
+<line class="grid" x1="58" x2="490" y1="155.7" y2="155.7"/>
+<text class="tick" x="50" y="159.7" text-anchor="end">0.5</text>
+<line class="grid" x1="58" x2="490" y1="106.5" y2="106.5"/>
+<text class="tick" x="50" y="110.5" text-anchor="end">0.75</text>
+<line class="grid" x1="58" x2="490" y1="57.3" y2="57.3"/>
+<text class="tick" x="50" y="61.3" text-anchor="end">1</text>
+<line class="axis" x1="58" x2="490" y1="254" y2="254"/>
+<text class="tick" x="58.0" y="272" text-anchor="middle">0</text>
+<text class="tick" x="124.5" y="272" text-anchor="middle">4</text>
+<text class="tick" x="190.9" y="272" text-anchor="middle">8</text>
+<text class="tick" x="257.4" y="272" text-anchor="middle">12</text>
+<text class="tick" x="323.8" y="272" text-anchor="middle">16</text>
+<text class="tick" x="390.3" y="272" text-anchor="middle">20</text>
+<text class="tick" x="456.8" y="272" text-anchor="middle">24</text>
+<text class="axlab" x="274" y="292" text-anchor="middle">nodes in range of each other</text>
+<text class="axlab" x="14" y="136" text-anchor="middle" transform="rotate(-90 14 136)">beacons per node per second</text>
+<line class="refline" x1="58" x2="490" y1="155.7" y2="155.7"/>
+<text class="dlabel sec" x="498" y="159.7">liveness floor, 1 / (2·Imax)</text>
+<path class="s2 ln" d="M91.2,57.3 L124.5,57.3 L190.9,57.3 L257.4,57.4 L323.8,57.3 L456.8,57.3" fill="none"/>
+<circle class="s2 dot" cx="91.2" cy="57.3" r="4"/>
+<circle class="s2 dot" cx="124.5" cy="57.3" r="4"/>
+<circle class="s2 dot" cx="190.9" cy="57.3" r="4"/>
+<circle class="s2 dot" cx="257.4" cy="57.4" r="4"/>
+<circle class="s2 dot" cx="323.8" cy="57.3" r="4"/>
+<circle class="s2 dot" cx="456.8" cy="57.3" r="4"/>
+<path class="s1 ln" d="M91.2,57.3 L124.5,111.7 L190.9,152.5 L257.4,153.8 L323.8,154.8 L456.8,155.1" fill="none"/>
+<circle class="s1 dot" cx="91.2" cy="57.3" r="4"/>
+<circle class="s1 dot" cx="124.5" cy="111.7" r="4"/>
+<circle class="s1 dot" cx="190.9" cy="152.5" r="4"/>
+<circle class="s1 dot" cx="257.4" cy="153.8" r="4"/>
+<circle class="s1 dot" cx="323.8" cy="154.8" r="4"/>
+<circle class="s1 dot" cx="456.8" cy="155.1" r="4"/><rect class="hit band" x="58.0" y="18" width="49.8" height="236" tabindex="0" data-x="91.2" data-tip="2 nodes · k = 2: 1.00 beacons/node/s, airtime 0.033 % · k = 0: 1.00, airtime 0.033 %"/><rect class="hit band" x="107.8" y="18" width="49.8" height="236" tabindex="0" data-x="124.5" data-tip="4 nodes · k = 2: 0.72 beacons/node/s, airtime 0.047 % · k = 0: 1.00, airtime 0.066 %"/><rect class="hit band" x="157.7" y="18" width="66.5" height="236" tabindex="0" data-x="190.9" data-tip="8 nodes · k = 2: 0.52 beacons/node/s, airtime 0.068 % · k = 0: 1.00, airtime 0.131 %"/><rect class="hit band" x="224.2" y="18" width="66.5" height="236" tabindex="0" data-x="257.4" data-tip="12 nodes · k = 2: 0.51 beacons/node/s, airtime 0.100 % · k = 0: 1.00, airtime 0.197 %"/><rect class="hit band" x="290.6" y="18" width="99.7" height="236" tabindex="0" data-x="323.8" data-tip="16 nodes · k = 2: 0.50 beacons/node/s, airtime 0.132 % · k = 0: 1.00, airtime 0.262 %"/><rect class="hit band" x="390.3" y="18" width="99.7" height="236" tabindex="0" data-x="456.8" data-tip="24 nodes · k = 2: 0.50 beacons/node/s, airtime 0.198 % · k = 0: 1.00, airtime 0.394 %"/></svg></div>
+<p class="note">Trickle suppression halves the beacon rate from 8 nodes up, and then stops: every node still beacons at least every 2·Imax so that its neighbours do not time it out. Airtime counts 802.11 frames at 6 Mb/s.</p>
+<details><summary>Table</summary><table><thead><tr><th>nodes</th><th>k</th><th>beacons / node / s</th><th>channel airtime (%)</th></tr></thead><tbody><tr><td>2</td><td>0</td><td>1.000</td><td>0.033</td></tr><tr><td>2</td><td>2</td><td>1.000</td><td>0.033</td></tr><tr><td>4</td><td>0</td><td>1.000</td><td>0.066</td></tr><tr><td>4</td><td>2</td><td>0.724</td><td>0.047</td></tr><tr><td>8</td><td>0</td><td>1.000</td><td>0.131</td></tr><tr><td>8</td><td>2</td><td>0.516</td><td>0.068</td></tr><tr><td>12</td><td>0</td><td>1.000</td><td>0.197</td></tr><tr><td>12</td><td>2</td><td>0.510</td><td>0.100</td></tr><tr><td>16</td><td>0</td><td>1.000</td><td>0.262</td></tr><tr><td>16</td><td>2</td><td>0.504</td><td>0.132</td></tr><tr><td>24</td><td>0</td><td>1.000</td><td>0.394</td></tr><tr><td>24</td><td>2</td><td>0.503</td><td>0.198</td></tr></tbody></table></details>
+</figure>
+<figure id="f-loss">
+<figcaption><b>Six nodes start together under frame loss</b><span>Simulation · line = median, band = p10–p90 · 200 runs per point</span></figcaption>
+<div class="legend"><span><i class="key s1"></i>with seen filter (default)</span><span><i class="key s2"></i>without seen filter</span></div><div class="plot"><svg viewBox="0 0 640 300" role="img" aria-label="Mesh formation time against loss"><line class="cross" x1="0" x2="0" y1="18" y2="254" visibility="hidden"/><line class="grid" x1="58" x2="490" y1="234.3" y2="234.3"/>
+<text class="tick" x="50" y="238.3" text-anchor="end">10</text>
+<line class="grid" x1="58" x2="490" y1="168.8" y2="168.8"/>
+<text class="tick" x="50" y="172.8" text-anchor="end">100</text>
+<line class="grid" x1="58" x2="490" y1="103.2" y2="103.2"/>
+<text class="tick" x="50" y="107.2" text-anchor="end">1 000</text>
+<line class="grid" x1="58" x2="490" y1="37.7" y2="37.7"/>
+<text class="tick" x="50" y="41.7" text-anchor="end">10K</text>
+<line class="axis" x1="58" x2="490" y1="254" y2="254"/>
+<text class="tick" x="58.0" y="272" text-anchor="middle">0</text>
+<text class="tick" x="141.1" y="272" text-anchor="middle">10</text>
+<text class="tick" x="224.2" y="272" text-anchor="middle">20</text>
+<text class="tick" x="307.2" y="272" text-anchor="middle">30</text>
+<text class="tick" x="390.3" y="272" text-anchor="middle">40</text>
+<text class="tick" x="473.4" y="272" text-anchor="middle">50</text>
+<text class="axlab" x="274" y="292" text-anchor="middle">frame loss per receiver (%)</text>
+<text class="axlab" x="14" y="136" text-anchor="middle" transform="rotate(-90 14 136)">ms to a full mesh (log scale)</text>
+<path class="s2 wash" d="M58.0,234.3 L141.1,96.3 L224.2,82.7 L307.2,76.7 L390.3,62.8 L473.4,51.6 L473.4,120.7 L390.3,145.3 L307.2,196.4 L224.2,208.3 L141.1,224.7 L58.0,244.4 Z"/>
+<path class="s2 ln" d="M58.0,237.3 L141.1,207.6 L224.2,142.2 L307.2,115.5 L390.3,95.1 L473.4,78.2" fill="none"/>
+<circle class="s2 dot" cx="58.0" cy="237.3" r="4"/>
+<circle class="s2 dot" cx="141.1" cy="207.6" r="4"/>
+<circle class="s2 dot" cx="224.2" cy="142.2" r="4"/>
+<circle class="s2 dot" cx="307.2" cy="115.5" r="4"/>
+<circle class="s2 dot" cx="390.3" cy="95.1" r="4"/>
+<circle class="s2 dot" cx="473.4" cy="78.2" r="4"/>
+<text class="dlabel" x="481.4" y="82.2" text-anchor="start">without seen filter  2414 ms</text>
+<path class="s1 wash" d="M58.0,234.3 L141.1,143.3 L224.2,120.2 L307.2,116.5 L390.3,94.3 L473.4,77.4 L473.4,170.4 L390.3,186.9 L307.2,200.3 L224.2,211.8 L141.1,220.9 L58.0,244.4 Z"/>
+<path class="s1 ln" d="M58.0,237.3 L141.1,208.2 L224.2,194.8 L307.2,148.1 L390.3,141.5 L473.4,121.1" fill="none"/>
+<circle class="s1 dot" cx="58.0" cy="237.3" r="4"/>
+<circle class="s1 dot" cx="141.1" cy="208.2" r="4"/>
+<circle class="s1 dot" cx="224.2" cy="194.8" r="4"/>
+<circle class="s1 dot" cx="307.2" cy="148.1" r="4"/>
+<circle class="s1 dot" cx="390.3" cy="141.5" r="4"/>
+<circle class="s1 dot" cx="473.4" cy="121.1" r="4"/>
+<text class="dlabel" x="481.4" y="125.1" text-anchor="start">with seen filter  534 ms</text><rect class="hit band" x="58.0" y="18" width="41.5" height="236" tabindex="0" data-x="58.0" data-tip="0 % loss · with seen filter: median 9 ms, p90 10 · without: median 9 ms, p90 10"/><rect class="hit band" x="99.5" y="18" width="83.1" height="236" tabindex="0" data-x="141.1" data-tip="10 % loss · with seen filter: median 25 ms, p90 245 · without: median 26 ms, p90 1277"/><rect class="hit band" x="182.6" y="18" width="83.1" height="236" tabindex="0" data-x="224.2" data-tip="20 % loss · with seen filter: median 40 ms, p90 551 · without: median 254 ms, p90 2056"/><rect class="hit band" x="265.7" y="18" width="83.1" height="236" tabindex="0" data-x="307.2" data-tip="30 % loss · with seen filter: median 206 ms, p90 628 · without: median 651 ms, p90 2541"/><rect class="hit band" x="348.8" y="18" width="83.1" height="236" tabindex="0" data-x="390.3" data-tip="40 % loss · with seen filter: median 260 ms, p90 1369 · without: median 1330 ms, p90 4136"/><rect class="hit band" x="431.8" y="18" width="58.2" height="236" tabindex="0" data-x="473.4" data-tip="50 % loss · with seen filter: median 534 ms, p90 2483 · without: median 2414 ms, p90 6132"/></svg></div>
+<p class="note">Loss is independent per receiver and per frame. Without the filter, a node whose first beacons were lost waits for Trickle to fire again. Spurious LOST events (last column) are rare below 30 % loss and then grow fast: the timeout (10·Imax + 1 s) spans about five liveness beacons.</p>
+<details><summary>Table</summary><table><thead><tr><th>loss (%)</th><th>seen filter</th><th>n</th><th>p10 (ms)</th><th>median (ms)</th><th>p90 (ms)</th><th>max (ms)</th><th>spurious LOST in 60 s (all runs)</th></tr></thead><tbody><tr><td>0</td><td>on</td><td>200</td><td>7.00</td><td>9.00</td><td>10.0</td><td>10.0</td><td>0</td></tr><tr><td>0</td><td>off</td><td>200</td><td>7.00</td><td>9.00</td><td>10.0</td><td>10.0</td><td>0</td></tr><tr><td>10</td><td>on</td><td>200</td><td>16.0</td><td>25.0</td><td>245</td><td>2 024</td><td>1</td></tr><tr><td>10</td><td>off</td><td>200</td><td>14.0</td><td>25.5</td><td>1 277</td><td>4 614</td><td>0</td></tr><tr><td>20</td><td>on</td><td>200</td><td>22.0</td><td>40.0</td><td>551</td><td>3 119</td><td>3</td></tr><tr><td>20</td><td>off</td><td>200</td><td>24.9</td><td>254</td><td>2 056</td><td>5 147</td><td>9</td></tr><tr><td>30</td><td>on</td><td>200</td><td>33.0</td><td>206</td><td>628</td><td>5 051</td><td>44</td></tr><tr><td>30</td><td>off</td><td>200</td><td>37.8</td><td>651</td><td>2 541</td><td>6 478</td><td>41</td></tr><tr><td>40</td><td>on</td><td>200</td><td>52.9</td><td>260</td><td>1 369</td><td>4 399</td><td>144</td></tr><tr><td>40</td><td>off</td><td>200</td><td>228</td><td>1 330</td><td>4 136</td><td>9 132</td><td>148</td></tr><tr><td>50</td><td>on</td><td>200</td><td>94.5</td><td>534</td><td>2 483</td><td>7 247</td><td>529</td></tr><tr><td>50</td><td>off</td><td>200</td><td>541</td><td>2 414</td><td>6 132</td><td>11 455</td><td>521</td></tr></tbody></table></details>
+</figure>
+<h3>Neighbour loss detection</h3>
+<table><thead><tr><th>measurement</th><th>result</th><th>detail</th></tr></thead><tbody><tr><td>Neighbour goes silent → LOST (timeout)</td><td>10 394 ms</td><td>median of 20, range 9 806–10 998 ms</td></tr><tr><td>Neighbour vanishes during unicast traffic → LOST</td><td>15.0 ms</td><td>median of 20, range 15.0–15.0 ms</td></tr></tbody></table>
+
+<h2>Compared with earlier runs</h2>
+<p class="lead">Headline numbers from every run in <code>bench/</code> that has a <code>summary.json</code>.</p>
+<table><thead><tr><th>headline</th><th>2026-12-22</th></tr></thead><tbody><tr><td>Discovery after reboot, median (ms, hardware)</td><td>23.0</td></tr><tr><td>Best unicast goodput (Mb/s, hardware)</td><td>4.14</td></tr><tr><td>X25519 on board A (ms)</td><td>87.5</td></tr><tr><td>Encounter, Imax 1 s, median (ms, sim)</td><td>402</td></tr><tr><td>Join a group of 23, median (ms, sim)</td><td>24.0</td></tr><tr><td>Mesh at 30 % loss, median (ms, sim)</td><td>206</td></tr><tr><td>Beacons per node per s at 24 nodes (sim)</td><td>0.50</td></tr></tbody></table>
+
+<section class="methods">
+<h2>Method</h2>
+<h3>Hardware</h3>
+<table><thead><tr><th></th><th>board</th><th>chip (reported)</th><th>USB id</th><th>OPAL address</th><th>antenna</th></tr></thead><tbody><tr><td>A</td><td>ESP32-S3 development board, model not recorded (QFN56 chip, 8 MB PSRAM)</td><td>esp32s3 rev 0.2</td><td>E0:72:A1:D9:99:60</td><td>ce:49:c0:b0:0c:82</td><td>on-board PCB antenna</td></tr><tr><td>B</td><td>ESP32-C6 development board, model not recorded (ESP32-C6FH4)</td><td>esp32c6 rev 0.2</td><td>10:BD:A3:91:4D:00</td><td>ca:a1:c6:20:24:90</td><td>on-board PCB antenna</td></tr></tbody></table>
+<h3>Software</h3>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Repository at report time</td><td>87077f6</td></tr><tr><td>Firmware as reported by the boards</td><td>A: 41164d0  idf v6.1.1  cpu 240MHz; B: 41164d0  idf v6.1.1  cpu 160MHz</td></tr><tr><td>Build options as reported</td><td>A: privacy=1 rendezvous=1 seen-filter=1  rate=6M  txpower=20dBm  imin=100 imax=1000 k=2 delta=1; B: privacy=1 rendezvous=1 seen-filter=1  rate=6M  txpower=20dBm  imin=100 imax=1000 k=2 delta=1</td></tr><tr><td>Build preset</td><td>s3 on board A, c6 on board B (firmware/opal_node/CMakePresets.json): every feature on, 6 Mb/s OFDM, 20 dBm, Imin 100 ms, Imax 1000 ms, k 2, delta 1</td></tr><tr><td>ESP-IDF</td><td>v6.1.1</td></tr><tr><td>Host</td><td>Linux 7.3.9-arch1-1 · Intel(R) Core(TM) i5-3210M CPU @ 2.50GHz</td></tr><tr><td>Host toolchain</td><td>gcc (GCC) 16.2.1 20260810 · cmake version 4.5.2 · OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026) · Python 3.14.8</td></tr><tr><td>Simulator build</td><td>tests/host bench_opal_default and bench_opal_noseen, -O2</td></tr></tbody></table>
+<h3>Environment</h3>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Placement</td><td>Both boards on the same desk, each on a USB cable to the same laptop; distance not measured (well under 1 m, see the received signal).</td></tr><tr><td>Channel</td><td>6 (OPAL social channel), 20 MHz</td></tr><tr><td>RF environment</td><td>Unshielded room; no control over other 2.4 GHz traffic during the run.</td></tr><tr><td>Received signal (after the run)</td><td>A hears B at -39 dBm; B hears A at -30 dBm</td></tr><tr><td>Run started / finished (UTC)</td><td>2026-12-22T13:10:28Z / 2026-12-22T13:14:20Z</td></tr><tr><td>Other 2.4 GHz networks seen by the host</td><td>ch 1: 3, ch 6: 1</td></tr></tbody></table>
+<h3>Procedure</h3>
+<ol><li>Build the s3 and c6 presets at the firmware commit and flash A and B; the boards report the commit, ESP-IDF version, CPU clock and build options (Software table).</li><li>Simulator: <code>bench_opal_noseen raw noseen</code>, then <code>bench_opal_default raw default</code> (encounter 300 runs per Imax, join 30 per group size, density 3 per point, loss 200 per point, neighbour loss 20). Every run seeds the nodes' random streams with a fixed, distinct seed, so a rerun gives the same numbers.</li><li><code>tools/hw_bench.py raw A B</code> opens both consoles (this resets the boards), waits 4 s, turns privacy off and waits until each board lists the other.</li><li>Self-test: 5 runs per board of the crypto test vectors and the X25519 timing (chip clock, <code>clock_gettime</code>).</li><li>Reboot: 30 times, B restarts; latency = B's <code>[nbr] NEW</code> timestamp minus the timestamp of its ESP-NOW init log line, both on B's clock (1 ms). Pauses between runs vary from 1.5 to 2.5 s to de-correlate from A's Trickle phase.</li><li>Unicast: 100 frames per payload size (16, 64, 160 B) and direction, one at a time with 20 ms between frames; latency = <code>[ack]</code> timestamp minus <code>queued</code> timestamp on the sender's clock (esp_timer, 1 µs). The ACK is the 802.11 link-layer ACK. The first frame after B's last reboot is recorded separately.</li><li>Flood: 3 bursts of 300 frames per payload size (16, 128, 512, 1024, 1440 B) and direction; the sender queues frames as fast as the port accepts them and stops the clock at the last confirm. The receiver counts frames independently.</li><li>Group: 300 public group frames per direction, one every 20 ms; the receiver counts them.</li><li>Attribute: 30 times, A publishes attribute type 7 with a new value; latency = host time from writing the command to reading B's <code>[attr]</code> line.</li><li>After the run, each board's neighbour table is recorded (received signal in the Environment table).</li><li><code>tools/bench_report.py collect</code> records the host and git state; <code>tools/bench_report.py report</code> builds this page from <code>raw/</code>.</li></ol>
+<h3>Limitations</h3>
+<ul><li>Two boards and one link at short range. Everything about density, groups and loss comes from the simulator.</li><li>The simulator's MAC is ideal: each frame takes 1 ms, with no collisions and no CSMA backoff. Simulated latencies are protocol latencies; airtime is computed from the 802.11g frame format, not measured.</li><li>Unshielded room with at least one other network on channel 6 during the run; the host's Wi-Fi scan (Environment table) is one snapshot taken right after the run.</li><li>The reboot latency starts at the ESP-NOW init log line, after the MAC address is set, not at power-on.</li><li>The attribute test uses the host clock and includes two USB serial links and the console parsing.</li><li>Group delivery counts frames that reached the receiver's callback; frames lost on the air and frames dropped by a full receive queue are not told apart.</li><li>The goodput model assumes a single DATA/ACK exchange at 6 Mb/s with the mean backoff, and an ESP-NOW framing overhead of 15 bytes. It is an estimate of the ceiling, not a measurement.</li><li>Board models and the distance between the boards were not recorded.</li><li>The simulator results were produced from the tree at 87077f6: the same protocol core as the 41164d0 firmware; only the benchmark program changed (200 runs per loss point).</li></ul>
+<h3>Reproduce</h3>
+<pre>git checkout 41164d0
+cd firmware/opal_node &amp;&amp; idf.py --preset s3 -p PORT_A flash &amp;&amp; idf.py --preset c6 -p PORT_B flash &amp;&amp; cd ../..
+cmake -S tests/host -B tests/host/build -DCMAKE_BUILD_TYPE=Release &amp;&amp; cmake --build tests/host/build
+mkdir -p bench/NEW/raw
+tests/host/build/bench_opal_noseen bench/NEW/raw noseen &amp;&amp; tests/host/build/bench_opal_default bench/NEW/raw default
+. $IDF_PATH/export.sh &amp;&amp; python3 tools/hw_bench.py bench/NEW/raw PORT_A PORT_B
+cp bench/2026-12-22/setup.json bench/NEW/   # then edit it
+python3 tools/bench_report.py collect bench/NEW &amp;&amp; python3 tools/bench_report.py report bench/NEW</pre>
+<h3>Raw data</h3>
+<p><a href="raw/hw_attr.csv">hw_attr.csv</a> · <a href="raw/hw_env.json">hw_env.json</a> · <a href="raw/hw_env_post.json">hw_env_post.json</a> · <a href="raw/hw_flood.csv">hw_flood.csv</a> · <a href="raw/hw_group.csv">hw_group.csv</a> · <a href="raw/hw_reboot.csv">hw_reboot.csv</a> · <a href="raw/hw_selftest.csv">hw_selftest.csv</a> · <a href="raw/hw_unicast.csv">hw_unicast.csv</a> · <a href="raw/sim_density.csv">sim_density.csv</a> · <a href="raw/sim_encounter.csv">sim_encounter.csv</a> · <a href="raw/sim_join.csv">sim_join.csv</a> · <a href="raw/sim_loss_default.csv">sim_loss_default.csv</a> · <a href="raw/sim_loss_noseen.csv">sim_loss_noseen.csv</a> · <a href="raw/sim_lost.csv">sim_lost.csv</a> · <a href="meta.json">meta.json</a> · <a href="setup.json">setup.json</a> · <a href="summary.json">summary.json</a></p>
+</section>
+<footer>Generated by tools/bench_report.py from the files above. Percentiles use linear interpolation.</footer>
+</main><script>
+document.querySelectorAll('.plot').forEach(function(plot){
+  var tip=document.createElement('div');tip.className='tip';plot.appendChild(tip);
+  var svg=plot.querySelector('svg'),cross=svg.querySelector('.cross');
+  function show(el,ev){
+    tip.textContent=el.getAttribute('data-tip');tip.style.display='block';
+    var pr=plot.getBoundingClientRect(),x,y;
+    if(ev&&ev.clientX!==undefined){x=ev.clientX-pr.left;y=ev.clientY-pr.top;}
+    else{var r=el.getBoundingClientRect();x=r.left-pr.left+r.width/2;y=r.top-pr.top;}
+    var tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(pr.width-tw,x+14))+'px';tip.style.top=Math.max(0,y-40)+'px';
+    var dx=el.getAttribute('data-x');
+    if(dx&&cross){cross.setAttribute('x1',dx);cross.setAttribute('x2',dx);cross.setAttribute('visibility','visible');}
+  }
+  function hide(){tip.style.display='none';if(cross)cross.setAttribute('visibility','hidden');}
+  svg.querySelectorAll('.hit').forEach(function(el){
+    el.addEventListener('pointermove',function(e){show(el,e);});
+    el.addEventListener('focus',function(){show(el);});
+    el.addEventListener('pointerleave',hide);el.addEventListener('blur',hide);
+  });
+});
+</script></body></html>

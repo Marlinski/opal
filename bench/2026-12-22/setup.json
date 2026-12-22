@@ -1,0 +1,50 @@
+{
+  "preset": "s3 on board A, c6 on board B (firmware/opal_node/CMakePresets.json): every feature on, 6 Mb/s OFDM, 20 dBm, Imin 100 ms, Imax 1000 ms, k 2, delta 1",
+  "boards": {
+    "A": {
+      "board": "ESP32-S3 development board, model not recorded (QFN56 chip, 8 MB PSRAM)",
+      "usb_id": "E0:72:A1:D9:99:60",
+      "antenna": "on-board PCB antenna"
+    },
+    "B": {
+      "board": "ESP32-C6 development board, model not recorded (ESP32-C6FH4)",
+      "usb_id": "10:BD:A3:91:4D:00",
+      "antenna": "on-board PCB antenna"
+    }
+  },
+  "placement": "Both boards on the same desk, each on a USB cable to the same laptop; distance not measured (well under 1 m, see the received signal).",
+  "channel": "6 (OPAL social channel), 20 MHz",
+  "rf_environment": "Unshielded room; no control over other 2.4 GHz traffic during the run.",
+  "procedure": [
+    "Build the s3 and c6 presets at the firmware commit and flash A and B; the boards report the commit, ESP-IDF version, CPU clock and build options (Software table).",
+    "Simulator: <code>bench_opal_noseen raw noseen</code>, then <code>bench_opal_default raw default</code> (encounter 300 runs per Imax, join 30 per group size, density 3 per point, loss 200 per point, neighbour loss 20). Every run seeds the nodes' random streams with a fixed, distinct seed, so a rerun gives the same numbers.",
+    "<code>tools/hw_bench.py raw A B</code> opens both consoles (this resets the boards), waits 4 s, turns privacy off and waits until each board lists the other.",
+    "Self-test: 5 runs per board of the crypto test vectors and the X25519 timing (chip clock, <code>clock_gettime</code>).",
+    "Reboot: 30 times, B restarts; latency = B's <code>[nbr] NEW</code> timestamp minus the timestamp of its ESP-NOW init log line, both on B's clock (1 ms). Pauses between runs vary from 1.5 to 2.5 s to de-correlate from A's Trickle phase.",
+    "Unicast: 100 frames per payload size (16, 64, 160 B) and direction, one at a time with 20 ms between frames; latency = <code>[ack]</code> timestamp minus <code>queued</code> timestamp on the sender's clock (esp_timer, 1 µs). The ACK is the 802.11 link-layer ACK. The first frame after B's last reboot is recorded separately.",
+    "Flood: 3 bursts of 300 frames per payload size (16, 128, 512, 1024, 1440 B) and direction; the sender queues frames as fast as the port accepts them and stops the clock at the last confirm. The receiver counts frames independently.",
+    "Group: 300 public group frames per direction, one every 20 ms; the receiver counts them.",
+    "Attribute: 30 times, A publishes attribute type 7 with a new value; latency = host time from writing the command to reading B's <code>[attr]</code> line.",
+    "After the run, each board's neighbour table is recorded (received signal in the Environment table).",
+    "<code>tools/bench_report.py collect</code> records the host and git state; <code>tools/bench_report.py report</code> builds this page from <code>raw/</code>."
+  ],
+  "limitations": [
+    "Two boards and one link at short range. Everything about density, groups and loss comes from the simulator.",
+    "The simulator's MAC is ideal: each frame takes 1 ms, with no collisions and no CSMA backoff. Simulated latencies are protocol latencies; airtime is computed from the 802.11g frame format, not measured.",
+    "Unshielded room with at least one other network on channel 6 during the run; the host's Wi-Fi scan (Environment table) is one snapshot taken right after the run.",
+    "The reboot latency starts at the ESP-NOW init log line, after the MAC address is set, not at power-on.",
+    "The attribute test uses the host clock and includes two USB serial links and the console parsing.",
+    "Group delivery counts frames that reached the receiver's callback; frames lost on the air and frames dropped by a full receive queue are not told apart.",
+    "The goodput model assumes a single DATA/ACK exchange at 6 Mb/s with the mean backoff, and an ESP-NOW framing overhead of 15 bytes. It is an estimate of the ceiling, not a measurement.",
+    "Board models and the distance between the boards were not recorded.",
+    "The simulator results were produced from the tree at 87077f6: the same protocol core as the 41164d0 firmware; only the benchmark program changed (200 runs per loss point)."
+  ],
+  "findings": [
+    "<b>This benchmark found a bug, fixed in 41164d0.</b> Under a burst, the core's in-flight table (24 slots indexed by tag modulo 24) was overwritten while the ESP port still held the frames, so their confirms were never delivered; in the ESP port, a confirm dropped on a full event queue left the radio busy for good. Before the fix, a 100-frame burst got 57 confirms and stalled; after it, 9000 of 9000 flood frames were confirmed. A host test now covers it.",
+    "<b>Discovery after a reboot takes 23 ms (median) on hardware</b>, 45 ms at worst over 30 reboots: the newcomer beacons at once and A answers because it is missing from A's seen filter.",
+    "<b>A unicast frame is acknowledged in 1.5 to 2.1 ms</b> (median, 16 to 160 B). The first frame to a new neighbour takes 91 ms on the S3, almost all of it X25519 (87.5 ms on the S3, 125 ms on the C6): link derivation is the cost of a new link, and the next optimisation to make.",
+    "<b>Goodput reaches 4.1 Mb/s from the C6 and 2.7 Mb/s from the S3</b> with 1440-byte frames, against a single-frame ceiling of 5.25 Mb/s at 6 Mb/s. The gap is per-frame software overhead (one frame in flight in the port), about twice as large on the S3; the cause on the S3 is not isolated yet.",
+    "<b>Trickle suppression saves half of the beacons and no more</b>: from 8 nodes up, the liveness floor (one beacon every 2·Imax) sets the rate. At 24 nodes, beacons still use only about 0.2 % of the channel.",
+    "<b>The seen filter divides mesh formation time under loss by 3 to 6 at the median</b> (20–50 % loss, 200 runs per point) and by 2.5 to 5 at p90. Spurious LOST events are rare below 30 % loss (at most 3 in 200 runs of 60 s) and then grow fast, with or without the filter (44 at 30 %, about 520 at 50 %): the neighbour timeout covers only about five liveness beacons."
+  ]
+}

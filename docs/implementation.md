@@ -82,6 +82,9 @@ These came out of testing. They should go back into the paper.
 
 ## Measured
 
+The reference measurements, with their method and raw data, are the benchmark runs in `bench/` (latest:
+`bench/2026-12-22/report.html`). The numbers below are from development and are kept for context.
+
 On the host simulator (`tests/host`, 264 checks, under AddressSanitizer and UBSan):
 
 | Case | Result |
