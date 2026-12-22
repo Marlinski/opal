@@ -1,0 +1,12 @@
+[package]
+name = "opal-tui"
+version = "0.1.0"
+edition = "2024"
+description = "Terminal client for OPAL nodes on USB: neighbours, group and unicast chat, ping, privacy"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+anyhow = "1.0.105"
+ratatui = "0.30.2"
+serde_json = "1.0.157"
+serialport = { version = "4.10.1", default-features = false }

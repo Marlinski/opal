@@ -6,6 +6,29 @@ A low-level wireless protocol for ad hoc mesh communication between mobile devic
 Plug a small dongle into your phone: it discovers nearby neighbours that carry the same chip, links up with
 them instantly and opportunistically, and exchanges data, with no access point, tower or cloud.
 
+## Demo
+
+[![OPAL demo: a phone with an ESP32-S3 and a PC with two ESP32-C6](docs/demo/opal-demo-preview.gif)](docs/demo/opal-demo.mp4)
+
+**[Full video (89 s, MP4)](docs/demo/opal-demo.mp4).** Left: a OnePlus 9 Pro running the Android test app, with an
+ESP32-S3 on its USB-C port. Right: `opal-tui` on a PC driving two ESP32-C6 (PC-Alice, PC-Bob). Nothing else:
+no access point, no pairing, no Internet. Recorded on 2026-12-22 with the firmware of the commit that added
+this video (default preset: stock Wi-Fi PHY, 6 Mb/s OFDM, channel 6, 20 dBm), the three boards in one room
+(RSSI between −24 and −51 dBm). Figures below are read off the video. In order:
+
+1. **Discovery:** PC-Bob switches its radio on; the phone and PC-Alice list it straight away, name included.
+2. **Group chat:** one public group frame reaches every neighbour, without any connection being set up.
+3. **Encrypted unicast:** the first message to a neighbour needs no handshake (the key comes from the public
+   keys in the beacons); the 802.11 ACK came back in 1.8 ms (phone) and 2.0 ms (PC).
+4. **Ping:** 13.6 to 20.1 ms round trip, phone app → S3 → air → C6 → PC → and back, USB included.
+5. **Photo, PC → phone:** 31.4 KB in 27 frames, 0.46 s on the sender's clock.
+6. **Photo, phone → PC:** 31.3 KB (the app shrinks a photo to 800 px JPEG) in 27 frames, 0.74 s.
+7. **Leaving:** PC-Bob goes silent; both other nodes drop it about 10 s later (rule: 10·Imax + 1 s after the
+   last frame heard, and its last beacon came up to 1 s before the switch).
+
+The demo is a script: `tools/demo/demo.sh` drives the phone (adb) and the PC client (tmux) and records both,
+`tools/demo/compose.sh` lays them out side by side. One take, no editing beyond that.
+
 ## Goals
 
 - **Instant, opportunistic links:** neighbours are found and connected as they come into range, and dropped
@@ -26,6 +49,10 @@ them instantly and opportunistically, and exchanges data, with no access point, 
 | `components/opal/` | Protocol core in portable C (`src/`), plus the ESP-IDF port (`port/esp/`) |
 | `firmware/opal_node/` | Firmware with a serial console, for ESP32-S3 and ESP32-C6 |
 | `tests/host/` | Host simulator (many nodes, channels, loss) and the protocol test suite |
+| `android/` | Android test app: plug a node into the phone, see neighbours, chat, ping, send photos |
+| `tools/opal-tui/` | Terminal client in Rust for nodes on a PC's USB (several at once) |
+| `tools/demo/` | Scripted demo (phone + PC), and the script that stitches the video |
+| `tools/tmux_rec.py` | Records a tmux pane to a video, without filming the desktop |
 | `tools/bench.py` | Drives several boards' consoles at once from a PC |
 | `tools/hw_bench.py`, `tools/bench_report.py` | Hardware benchmark, and the report generator |
 | `bench/YYYY-MM-DD/` | Benchmark runs: raw data, metadata and an HTML report (see `bench/README.md`) |
@@ -86,8 +113,35 @@ At the `opal>` prompt: `nbrs`, `send <slot|addr> <text>`, `bcast <text>`, `attr 
 `rdv <slot> [channel] [lease_s]`, `time <unix>` then `privacy on [epoch_s]`, `share <slot>`, `stats`,
 `selftest`; `help` lists everything.
 
+## Try it: phone app and PC client
+
+Both talk to a node through the JSON interface of `firmware/opal_node` (`j <id> <op> [args]` on its USB
+console, see `main/host_api.c`).
+
+**Android** (`android/`, Android 8 and later, USB host): build with `./gradlew assembleDebug` (JDK 21) and
+install `app/build/outputs/apk/debug/app-debug.apk`. Plugging a node into the phone's USB-C port opens the app.
+Tabs: neighbours (signal, name, status, ping), chat (group, or encrypted to one neighbour, with photos), log,
+and node (name and status published in beacons, privacy extension, counters). "Share" a picture from another
+app to send it to the neighbour whose chat is open.
+
+**PC** (`tools/opal-tui/`, Rust): `cargo build --release`, then
+
+```sh
+tools/opal-tui/target/release/opal-tui /dev/ttyACM0=PC-Alice /dev/ttyACM1=PC-Bob
+```
+
+Tab switches node, Up/Down picks the conversation, Enter sends. Commands: `/ping [n]`, `/file PATH`,
+`/radio off|on` (the node goes silent and deaf, as if out of range), `/share`, `/rdv [channel] [s]`,
+`/privacy on|off [epoch_s]`, `/name X`, `/status X`. Received files go to `~/Downloads/opal/`.
+
+Conventions of these two clients, on top of OPAL (they are not part of the protocol): beacon attribute 1 is
+the display name and 2 the status; a unicast payload starting with `0x01` is a ping, `0x02` a pong, `0x03` a
+file header (id, size, frame count, MIME type, name) and `0x04` a 1200-byte file chunk; anything else is UTF-8
+text. A file goes chunk after chunk, each one waiting for its 802.11 ACK (stop-and-wait, 3 retries).
+
 ## Hardware
 
 - **ESP32-S3** (target): native USB OTG for the phone link, raw 802.11 and a known raw I/Q path. A
   WROOM-1U-N8R8 board (antenna connector, PSRAM) is the recommended one.
-- **ESP32-C6:** a full OPAL node for testing (no USB OTG, so not as the phone dongle).
+- **ESP32-C6:** a full OPAL node. Its USB-Serial-JTAG port also works on a phone (the app talks to it like to
+  the S3); what it lacks is USB OTG, needed later for the CDC-NCM network link to the phone.
