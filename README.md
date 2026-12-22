@@ -26,6 +26,12 @@ this video (default preset: stock Wi-Fi PHY, 6 Mb/s OFDM, channel 6, 20 dBm), th
 7. **Leaving:** PC-Bob goes silent; both other nodes drop it about 10 s later (rule: 10·Imax + 1 s after the
    last frame heard, and its last beacon came up to 1 s before the switch).
 
+![Testbed: a laptop with two ESP32-C6 on USB, and a phone with an ESP32-S3 on its USB-C port, on one table](docs/demo/testbed.jpg)
+
+*The testbed of the video: the PC is the laptop, with the two ESP32-C6 on its USB ports (left and right);
+the phone, front, has the ESP32-S3 (external antenna) on a short USB-C cable. All on one table, a few tens of
+centimetres apart.*
+
 The demo is a script: `tools/demo/demo.sh` drives the phone (adb) and the PC client (tmux) and records both,
 `tools/demo/compose.sh` lays them out side by side. One take, no editing beyond that.
 
