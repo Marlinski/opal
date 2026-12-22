@@ -1,0 +1,2 @@
+# Beacons and data at 1 Mb/s DSSS: longest range, six times the airtime of 6 Mb/s
+CONFIG_OPAL_PHY_RATE_1M=y

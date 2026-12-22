@@ -1,0 +1,2 @@
+# the S3 runs at 240 MHz (X25519 and AES are CPU-bound)
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y

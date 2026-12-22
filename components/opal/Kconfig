@@ -1,0 +1,100 @@
+menu "OPAL"
+
+    menu "Features"
+
+        config OPAL_PRIVACY
+            bool "Privacy extension (rotating identities, contact recognition)"
+            default y
+            help
+                Epoch keys with a forward-secure ratchet, synchronised identity rotation,
+                recognition tags for trusted contacts. Without it, a node keeps one static
+                identity; it still interoperates with nodes that have it.
+
+        config OPAL_RENDEZVOUS
+            bool "Channel rendezvous service (CRS)"
+            default y
+            help
+                Lets two nodes move to another channel for a bounded lease. Without it,
+                rendezvous requests from other nodes are politely refused.
+
+        config OPAL_SEEN_FILTER
+            bool "Seen filter in beacons"
+            default y
+            help
+                A 16-byte Bloom filter of the neighbours a node has heard. A node that does
+                not find itself in a neighbour's filter answers at once, so a node that was
+                missed (frame loss, reboot) is found without waiting for Trickle. Disable only
+                to measure its effect.
+
+    endmenu
+
+    menu "Discovery and channels"
+
+        config OPAL_SOCIAL_CHANNEL
+            int "Social channel"
+            range 1 13
+            default 6
+
+        config OPAL_IMIN_MS
+            int "Trickle minimum interval (ms)"
+            range 10 10000
+            default 100
+
+        config OPAL_IMAX_MS
+            int "Trickle maximum interval (ms)"
+            range 10 60000
+            default 1000
+            help
+                Bounds discovery latency when two settled nodes meet: up to 1.5 x Imax.
+                The neighbour timeout is 10 x Imax + 1 s.
+
+        config OPAL_TRICKLE_K
+            int "Trickle redundancy constant k (0 = never suppress)"
+            range 0 16
+            default 2
+
+        config OPAL_TRICKLE_DELTA
+            int "Neighbour-set changes tolerated per interval before a Trickle reset"
+            range 0 16
+            default 1
+
+        config OPAL_EPOCH_S
+            int "Privacy epoch length (s), must be the same on every node"
+            range 10 86400
+            default 900
+            depends on OPAL_PRIVACY
+
+    endmenu
+
+    menu "Radio (ESP32 port)"
+
+        choice OPAL_PHY_RATE
+            prompt "PHY rate of OPAL frames"
+            default OPAL_PHY_RATE_6M
+            help
+                Lower rates reach further and cost more airtime. 6 Mb/s OFDM takes about
+                six times less airtime than 1 Mb/s DSSS.
+
+            config OPAL_PHY_RATE_1M
+                bool "1 Mb/s DSSS"
+            config OPAL_PHY_RATE_2M
+                bool "2 Mb/s DSSS"
+            config OPAL_PHY_RATE_6M
+                bool "6 Mb/s OFDM"
+            config OPAL_PHY_RATE_12M
+                bool "12 Mb/s OFDM"
+            config OPAL_PHY_RATE_24M
+                bool "24 Mb/s OFDM"
+        endchoice
+
+        config OPAL_TX_POWER_DBM
+            int "Maximum transmit power (dBm)"
+            range 2 20
+            default 20
+            help
+                Conducted power at the chip. EN 300 328 limits the EIRP to 20 dBm, antenna
+                gain included. Lower it to test multi-node behaviour on a single desk.
+
+    endmenu
+
+endmenu

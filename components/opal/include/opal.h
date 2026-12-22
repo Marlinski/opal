@@ -1,0 +1,177 @@
+/*
+ * OPAL — Opportunistic Ad-hoc Link layer.
+ *
+ * Public API of the protocol core. The five services of the yellow paper map
+ * onto it as follows:
+ *   NDS  neighbour discovery   opal_neighbours(), callbacks.neighbour
+ *   UDS  unicast data          opal_send(), callbacks.unicast_rx / unicast_confirm
+ *   GDS  group data            opal_group_send(), opal_group_set_key(), callbacks.group_rx
+ *   APS  attribute publication opal_attr_publish(), callbacks.attr_rx
+ *   CRS  channel rendezvous    opal_rendezvous(), opal_rendezvous_end(), callbacks.channel
+ * plus the optional privacy extension: opal_set_time(), opal_privacy(),
+ * opal_contact_share().
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "opal_port.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define OPAL_VERSION        1
+#define OPAL_KEY_LEN        32
+#define OPAL_MAX_FRAME      1470 /* ESP-NOW v2 payload limit */
+#define OPAL_MAX_PAYLOAD    1440 /* user bytes in one unicast or group frame */
+#define OPAL_MAX_NEIGHBOURS 32
+#define OPAL_MAX_ATTRS      8
+#define OPAL_ATTR_MAX_LEN   32
+#define OPAL_MAX_CONTACTS   16
+#define OPAL_NAME_LEN       16
+
+typedef struct {
+    uint8_t b[6];
+} opal_addr_t;
+
+typedef struct opal opal_t;
+
+typedef enum {
+    OPAL_OK = 0,
+    OPAL_ERR_ARG = -1,     /* bad argument */
+    OPAL_ERR_UNKNOWN = -2, /* no such neighbour */
+    OPAL_ERR_AWAY = -3,    /* neighbour announced it is on another channel */
+    OPAL_ERR_BUSY = -4,    /* a rendezvous is already in progress */
+    OPAL_ERR_NOMEM = -5,
+    OPAL_ERR_RADIO = -6,
+    OPAL_ERR_STATE = -7,
+    OPAL_ERR_CRYPTO = -8,
+    OPAL_ERR_TIME = -9,     /* privacy needs the time: call opal_set_time() first */
+    OPAL_ERR_DISABLED = -10, /* the feature was left out of this build (Kconfig / CMake option) */
+} opal_err_t;
+
+typedef enum {
+    OPAL_NBR_NEW,     /* first frame from this neighbour */
+    OPAL_NBR_UPDATED, /* its attributes changed */
+    OPAL_NBR_AWAY,    /* it announced a leave to another channel */
+    OPAL_NBR_BACK,    /* heard again after an announced leave */
+    OPAL_NBR_LOST,    /* not heard for too long */
+} opal_nbr_event_t;
+
+typedef struct {
+    int slot; /* stable index in the neighbour table */
+    opal_addr_t addr;
+    uint8_t pub[OPAL_KEY_LEN];
+    int8_t rssi;
+    uint32_t age_ms; /* since last heard */
+    uint16_t attr_version;
+    bool away;
+    uint8_t away_channel;
+    uint32_t away_remaining_ms;
+    int contact;              /* index in the contact list, or -1 */
+    const char *contact_name; /* NULL if not a recognised contact */
+} opal_nbr_info_t;
+
+typedef struct {
+    uint8_t type;
+    uint8_t len;
+    uint8_t value[OPAL_ATTR_MAX_LEN];
+} opal_attr_t;
+
+typedef enum {
+    OPAL_CHAN_SOCIAL,     /* on the social channel (also: rendezvous refused or ended) */
+    OPAL_CHAN_RENDEZVOUS, /* moved to a rendezvous channel with a peer */
+} opal_chan_state_t;
+
+typedef struct {
+    void *ctx;
+    void (*neighbour)(void *ctx, const opal_nbr_info_t *nbr, opal_nbr_event_t ev);
+    void (*unicast_rx)(void *ctx, const opal_addr_t *src, const uint8_t *data, size_t len, int8_t rssi);
+    void (*unicast_confirm)(void *ctx, uint32_t handle, bool acked);
+    void (*group_rx)(void *ctx, const opal_addr_t *src, bool public_scope, const uint8_t *data, size_t len,
+                     int8_t rssi);
+    void (*attr_rx)(void *ctx, const opal_addr_t *src, const opal_attr_t *attr);
+    void (*channel)(void *ctx, opal_chan_state_t st, uint8_t channel, const opal_addr_t *peer, uint32_t lease_ms);
+    void (*contact_added)(void *ctx, int index, const char *name, const opal_addr_t *from);
+} opal_callbacks_t;
+
+typedef struct {
+    uint8_t social_channel; /* default 6 */
+    uint32_t imin_ms;       /* Trickle minimum interval, default 100 ms */
+    uint32_t imax_ms;       /* Trickle maximum interval, default 1000 ms */
+    uint8_t k;              /* Trickle redundancy constant, default 2 (0 = never suppress) */
+    uint8_t delta;          /* neighbour-set changes tolerated per interval, default 1 */
+    uint32_t lost_ms;       /* neighbour timeout, 0 = 10 * imax + 1 s (also: 3 unacked unicasts) */
+    uint32_t epoch_s;       /* privacy epoch length, default 900 s */
+    char name[OPAL_NAME_LEN]; /* name given to contacts when sharing */
+} opal_config_t;
+
+typedef struct {
+    uint32_t tx_beacon, tx_data, tx_group, tx_fail;
+    uint32_t tx_bytes; /* OPAL frame bytes handed to the radio */
+    uint32_t rx_beacon, rx_data, rx_group;
+    uint32_t rx_bad, rx_auth_fail, rx_replay, rx_unknown, rx_foreign;
+    uint32_t suppressed, rotations;
+} opal_stats_t;
+
+void opal_default_config(opal_config_t *cfg);
+opal_t *opal_create(const opal_config_t *cfg, const opal_port_t *port, const opal_callbacks_t *cb);
+void opal_destroy(opal_t *o);
+int opal_start(opal_t *o);
+
+/* Platform input. */
+void opal_input(opal_t *o, const uint8_t src[6], const uint8_t *frame, size_t len, int8_t rssi);
+void opal_tx_done(opal_t *o, uint32_t tag, bool acked);
+/* Run timers. Returns the number of ms after which it should be called again at the latest. */
+uint32_t opal_poll(opal_t *o);
+
+/* Self. */
+void opal_self(opal_t *o, opal_addr_t *addr, uint8_t pub[OPAL_KEY_LEN], uint8_t *channel, bool *privacy,
+               uint32_t *epoch);
+int opal_set_discovery(opal_t *o, uint32_t imin_ms, uint32_t imax_ms, uint8_t k, uint8_t delta);
+
+/* NDS */
+int opal_neighbours(opal_t *o, opal_nbr_info_t *out, int max);
+int opal_neighbour_by_slot(opal_t *o, int slot, opal_addr_t *addr);
+
+/* UDS: encrypted and authenticated; handle is reported in unicast_confirm. */
+int opal_send(opal_t *o, const opal_addr_t *dst, const uint8_t *data, size_t len, uint32_t *handle);
+
+/* GDS */
+int opal_group_set_key(opal_t *o, const uint8_t key[16]); /* NULL clears */
+int opal_group_send(opal_t *o, bool public_scope, const uint8_t *data, size_t len);
+
+/* APS: len 0 removes the attribute. */
+int opal_attr_publish(opal_t *o, uint8_t type, const uint8_t *value, size_t len);
+
+/* CRS */
+int opal_rendezvous(opal_t *o, const opal_addr_t *peer, uint8_t channel, uint32_t lease_ms);
+int opal_rendezvous_end(opal_t *o);
+
+/* Privacy extension. */
+int opal_set_time(opal_t *o, uint64_t unix_s);
+int opal_privacy(opal_t *o, bool on);
+int opal_set_epoch_length(opal_t *o, uint32_t seconds); /* all nodes must agree */
+int opal_contact_share(opal_t *o, const opal_addr_t *dst);
+int opal_contacts(opal_t *o, char names[][OPAL_NAME_LEN], int max);
+
+void opal_get_stats(opal_t *o, opal_stats_t *s);
+
+/* Build features: bit 0 privacy, bit 1 rendezvous, bit 2 seen filter. */
+#define OPAL_FEAT_PRIVACY 1u
+#define OPAL_FEAT_RENDEZVOUS 2u
+#define OPAL_FEAT_SEEN_FILTER 4u
+unsigned opal_features(void);
+const char *opal_err_str(int err);
+void opal_addr_str(const opal_addr_t *a, char out[18]);
+int opal_addr_parse(const char *s, opal_addr_t *a);
+
+/* Crypto known-answer tests (RFC 7748, RFC 4231, RFC 3610). Returns the number of failures. */
+int opal_selftest(void);
+
+#ifdef __cplusplus
+}
+#endif

@@ -1,0 +1,3 @@
+# Core only: no privacy extension, no channel rendezvous
+# CONFIG_OPAL_PRIVACY is not set
+# CONFIG_OPAL_RENDEZVOUS is not set

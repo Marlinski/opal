@@ -1,0 +1,85 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "s3",
+      "displayName": "esp32s3: Default build",
+      "binaryDir": "build/s3",
+      "cacheVariables": {
+        "IDF_TARGET": "esp32s3",
+        "SDKCONFIG": "./build/s3/sdkconfig",
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults"
+      }
+    },
+    {
+      "name": "s3-minimal",
+      "displayName": "esp32s3: Core only (no privacy, no rendezvous)",
+      "binaryDir": "build/s3-minimal",
+      "cacheVariables": {
+        "IDF_TARGET": "esp32s3",
+        "SDKCONFIG": "./build/s3-minimal/sdkconfig",
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;profiles/minimal.defaults"
+      }
+    },
+    {
+      "name": "s3-1mbps",
+      "displayName": "esp32s3: 1 Mb/s DSSS frames",
+      "binaryDir": "build/s3-1mbps",
+      "cacheVariables": {
+        "IDF_TARGET": "esp32s3",
+        "SDKCONFIG": "./build/s3-1mbps/sdkconfig",
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;profiles/rate-1m.defaults"
+      }
+    },
+    {
+      "name": "s3-desk",
+      "displayName": "esp32s3: 2 dBm transmit power",
+      "binaryDir": "build/s3-desk",
+      "cacheVariables": {
+        "IDF_TARGET": "esp32s3",
+        "SDKCONFIG": "./build/s3-desk/sdkconfig",
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;profiles/desk.defaults"
+      }
+    },
+    {
+      "name": "c6",
+      "displayName": "esp32c6: Default build",
+      "binaryDir": "build/c6",
+      "cacheVariables": {
+        "IDF_TARGET": "esp32c6",
+        "SDKCONFIG": "./build/c6/sdkconfig",
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults"
+      }
+    },
+    {
+      "name": "c6-minimal",
+      "displayName": "esp32c6: Core only (no privacy, no rendezvous)",
+      "binaryDir": "build/c6-minimal",
+      "cacheVariables": {
+        "IDF_TARGET": "esp32c6",
+        "SDKCONFIG": "./build/c6-minimal/sdkconfig",
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;profiles/minimal.defaults"
+      }
+    },
+    {
+      "name": "c6-1mbps",
+      "displayName": "esp32c6: 1 Mb/s DSSS frames",
+      "binaryDir": "build/c6-1mbps",
+      "cacheVariables": {
+        "IDF_TARGET": "esp32c6",
+        "SDKCONFIG": "./build/c6-1mbps/sdkconfig",
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;profiles/rate-1m.defaults"
+      }
+    },
+    {
+      "name": "c6-desk",
+      "displayName": "esp32c6: 2 dBm transmit power",
+      "binaryDir": "build/c6-desk",
+      "cacheVariables": {
+        "IDF_TARGET": "esp32c6",
+        "SDKCONFIG": "./build/c6-desk/sdkconfig",
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;profiles/desk.defaults"
+      }
+    }
+  ]
+}

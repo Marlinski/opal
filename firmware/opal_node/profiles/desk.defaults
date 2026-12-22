@@ -1,0 +1,2 @@
+# Lowest transmit power, to test multi-node behaviour on a single desk
+CONFIG_OPAL_TX_POWER_DBM=2

@@ -1,0 +1,9 @@
+menu "OPAL node firmware"
+
+    config OPAL_NODE_BENCH
+        bool "Benchmark commands (flood, quiet, rxcount)"
+        default y
+        help
+            Console commands used by tools/hw_bench.py to measure throughput and latency.
+
+endmenu
