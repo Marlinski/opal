@@ -477,8 +477,16 @@ static void hdr(uint8_t *p, uint8_t type, uint8_t flags, uint8_t prio)
     p[4] = prio;
 }
 
+#define NPTX (sizeof ((opal_t *)0)->ptx / sizeof ((opal_t *)0)->ptx[0])
+
 static int send_frame(opal_t *o, const uint8_t *dst, const uint8_t *f, size_t len, uint8_t kind, uint32_t *tag_out)
 {
+    /* Every frame handed to the radio is tracked until its tx_done, so that each one gets exactly one
+     * confirm. When the table is full, refuse up front: the caller sees OPAL_ERR_RADIO and retries. */
+    ptx_t *slot = NULL;
+    for (size_t i = 0; i < NPTX && !slot; i++)
+        if (!o->ptx[i].used) slot = &o->ptx[i];
+    if (!slot) return OPAL_ERR_RADIO;
     uint32_t tag = ++o->next_tag;
     if (o->port.tx(o->port.ctx, dst, f, len, tag) != 0) {
         o->st.tx_fail++;
@@ -486,7 +494,6 @@ static int send_frame(opal_t *o, const uint8_t *dst, const uint8_t *f, size_t le
     }
     o->last_tx = now_ms(o);
     o->st.tx_bytes += (uint32_t)len;
-    ptx_t *slot = &o->ptx[tag % (sizeof o->ptx / sizeof o->ptx[0])];
     slot->used = true;
     slot->tag = tag;
     slot->kind = kind;
@@ -1006,8 +1013,10 @@ void opal_input(opal_t *o, const uint8_t src[6], const uint8_t *f, size_t len, i
 
 void opal_tx_done(opal_t *o, uint32_t tag, bool acked)
 {
-    ptx_t *p = &o->ptx[tag % (sizeof o->ptx / sizeof o->ptx[0])];
-    if (p->used && p->tag == tag) {
+    ptx_t *p = NULL;
+    for (size_t i = 0; i < NPTX && !p; i++)
+        if (o->ptx[i].used && o->ptx[i].tag == tag) p = &o->ptx[i];
+    if (p) {
         p->used = false;
         if (p->kind == K_USER && o->cb.unicast_confirm) o->cb.unicast_confirm(o->cb.ctx, tag, acked);
         if (p->kind == K_USER || p->kind == K_CTRL) {

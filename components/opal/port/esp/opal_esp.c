@@ -25,6 +25,7 @@ typedef struct {
     uint8_t src[6];
     int8_t rssi;
     bool ok;
+    bool pooled; /* a confirm from the static pool, not malloc'd */
     uint16_t len;
     uint32_t tag;
     uint8_t data[];
@@ -60,22 +61,32 @@ static struct {
 
 static const uint8_t BCAST[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 
+/* A lost confirm would leave the radio marked busy forever, so confirms never depend on malloc or
+ * on queue space: they come from a static pool (one frame is on air at a time, plus the one lost
+ * at a re-init), and received frames never take the last QRESERVE slots of the queue. */
+#define QLEN 48
+#define QRESERVE 4
+static ev_t txdone_pool[QRESERVE];
+static unsigned txdone_next;
+
 static void post_txdone(uint32_t tag, bool ok)
 {
-    ev_t *e = calloc(1, sizeof *e);
-    if (!e) return;
+    ev_t *e = &txdone_pool[txdone_next++ % QRESERVE];
     e->type = EV_TXDONE;
+    e->pooled = true;
     e->tag = tag;
     e->ok = ok;
-    if (xQueueSend(s.q, &e, 0) != pdTRUE) free(e);
+    xQueueSend(s.q, &e, pdMS_TO_TICKS(10));
 }
 
 static void recv_cb(const esp_now_recv_info_t *info, const uint8_t *data, int len)
 {
     if (len <= 0 || len > OPAL_MAX_FRAME) return;
+    if (uxQueueSpacesAvailable(s.q) <= QRESERVE) return; /* keep room for confirms */
     ev_t *e = malloc(sizeof *e + len);
     if (!e) return;
     e->type = EV_RX;
+    e->pooled = false;
     memcpy(e->src, info->src_addr, 6);
     e->rssi = info->rx_ctrl ? info->rx_ctrl->rssi : 0;
     e->len = (uint16_t)len;
@@ -277,7 +288,7 @@ static void task(void *arg)
             xSemaphoreTakeRecursive(s.mtx, portMAX_DELAY);
             do {
                 handle(e);
-                free(e);
+                if (!e->pooled) free(e);
             } while (xQueueReceive(s.q, &e, 0) == pdTRUE);
             xSemaphoreGiveRecursive(s.mtx);
         }
@@ -301,7 +312,7 @@ void opal_esp_unlock(void)
 esp_err_t opal_esp_start(const opal_config_t *cfg, const opal_callbacks_t *cb)
 {
     ESP_ERROR_CHECK(nvs_open("opal", NVS_READWRITE, &s.nvs));
-    s.q = xQueueCreate(48, sizeof(ev_t *));
+    s.q = xQueueCreate(QLEN, sizeof(ev_t *));
     s.mtx = xSemaphoreCreateRecursiveMutex();
     ESP_ERROR_CHECK(esp_netif_init());
     esp_err_t err = esp_event_loop_create_default();

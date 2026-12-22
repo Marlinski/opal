@@ -341,6 +341,35 @@ static void t_privacy(void)
     CHECK(memcmp(static0, sim_nodes[0].addr, 6) == 0, "static identity restored");
 }
 
+/* A burst larger than the in-flight tracking table: every accepted frame gets exactly one confirm,
+ * and a refused one is refused up front (OPAL_ERR_RADIO), never silently dropped. */
+static void t_burst(void)
+{
+    sim_init(2, NULL);
+    sim_start(0);
+    sim_start(1);
+    sim_run(1000);
+    opal_addr_t d;
+    memcpy(d.b, sim_nodes[1].addr, 6);
+    opal_send(sim_nodes[0].o, &d, (const uint8_t *)"warm", 4, NULL); /* derive the link */
+    sim_run(50);
+    int ok0 = sim_nodes[0].confirm_ok, fail0 = sim_nodes[0].confirm_fail, rx0 = sim_nodes[1].rx_count;
+    int accepted = 0, refused = 0;
+    for (int i = 0; i < 60; i++) {
+        int r = opal_send(sim_nodes[0].o, &d, (const uint8_t *)"burst", 5, NULL);
+        if (r == OPAL_OK)
+            accepted++;
+        else if (r == OPAL_ERR_RADIO)
+            refused++;
+    }
+    sim_run(100);
+    int confirms = sim_nodes[0].confirm_ok - ok0 + sim_nodes[0].confirm_fail - fail0;
+    CHECK(accepted + refused == 60, "every send was accepted or refused (%d + %d)", accepted, refused);
+    CHECK(accepted > 0 && refused > 0, "the table filled up (%d accepted)", accepted);
+    CHECK(confirms == accepted, "one confirm per accepted frame (%d confirms, %d accepted)", confirms, accepted);
+    CHECK(sim_nodes[1].rx_count - rx0 == accepted, "peer received the accepted frames");
+}
+
 static void t_seq_persistence(void)
 {
     sim_init(2, NULL);
@@ -393,6 +422,7 @@ int main(void)
         {"discovery: encounter", t_encounter},
         {"unicast, tamper, replay, no-ACK", t_unicast},
         {"group: public and keyed", t_group},
+        {"burst beyond the in-flight table", t_burst},
         {"attributes", t_attributes},
         {"Trickle suppression at density", t_trickle_density},
         {"neighbour loss", t_lost},
