@@ -1,5 +1,9 @@
 package dev.opal.tester.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material3.Button
@@ -33,6 +38,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +62,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -78,7 +86,6 @@ private enum class Tab(val label: String) { NEIGHBOURS("Neighbours"), CHAT("Chat
 @Composable
 fun App(m: MeshModel, onConnect: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.NEIGHBOURS) }
-    var chatPeer by rememberSaveable { mutableStateOf(PUBLIC) }
     Scaffold(
         topBar = {
             TopAppBar(title = {
@@ -118,8 +125,8 @@ fun App(m: MeshModel, onConnect: () -> Unit) {
             if (!m.connected) {
                 NotConnected(m, onConnect)
             } else when (tab) {
-                Tab.NEIGHBOURS -> Neighbours(m) { peer -> chatPeer = peer; tab = Tab.CHAT }
-                Tab.CHAT -> Chat(m, chatPeer) { chatPeer = it }
+                Tab.NEIGHBOURS -> Neighbours(m) { peer -> m.chatPeer = peer; tab = Tab.CHAT }
+                Tab.CHAT -> Chat(m, m.chatPeer) { m.chatPeer = it }
                 Tab.LOG -> Log(m)
                 Tab.NODE -> Node(m)
             }
@@ -212,6 +219,9 @@ private fun Chat(m: MeshModel, peer: String, select: (String) -> Unit) {
     val state = rememberLazyListState()
     LaunchedEffect(msgs.size) { if (msgs.isNotEmpty()) state.animateScrollToItem(msgs.size - 1) }
     var text by remember { mutableStateOf("") }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) m.sendImage(peer, uri)
+    }
     Column(Modifier.fillMaxSize().imePadding()) {
         LazyRow(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp),
@@ -229,6 +239,11 @@ private fun Chat(m: MeshModel, peer: String, select: (String) -> Unit) {
             items(msgs, key = { it.id }) { Bubble(m, it) }
         }
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (peer != PUBLIC) {
+                IconButton(onClick = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                    Icon(Icons.Filled.AddPhotoAlternate, "Send a picture")
+                }
+            }
             OutlinedTextField(
                 value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f),
                 placeholder = { Text(if (peer == PUBLIC) "Message everyone in range" else "Encrypted message") },
@@ -255,7 +270,24 @@ private fun Bubble(m: MeshModel, msg: Msg) {
             if (!mine && msg.from != null) {
                 Text(m.nbrs[msg.from]?.displayName ?: msg.from, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
             }
-            Text(msg.text)
+            val f = msg.file
+            if (f == null) Text(msg.text) else {
+                f.bitmap?.let { b ->
+                    Image(b.asImageBitmap(), f.name, Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(10.dp)),
+                        contentScale = ContentScale.FillWidth)
+                    Spacer(Modifier.height(6.dp))
+                }
+                Text("${f.name} · ${"%.1f".format(f.size / 1024.0)} KB in ${f.chunks} frames",
+                    style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                if (f.elapsedMs == null) {
+                    LinearProgressIndicator(progress = { if (f.chunks == 0) 0f else f.done / f.chunks.toFloat() },
+                        modifier = Modifier.width(220.dp).padding(vertical = 4.dp))
+                    Text("${f.done} / ${f.chunks}", style = MaterialTheme.typography.labelSmall)
+                } else {
+                    Text("%.2f s · %.0f kbit/s%s".format(f.elapsedMs / 1000, f.size * 8 / f.elapsedMs,
+                        if (f.retries > 0) " · ${f.retries} retries" else ""), style = MaterialTheme.typography.labelSmall)
+                }
+            }
             val meta = buildString {
                 append(hhmmss.format(Date(msg.at)))
                 when (msg.delivery) {

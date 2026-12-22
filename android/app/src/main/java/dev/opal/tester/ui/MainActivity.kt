@@ -38,6 +38,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // A test bench: the screen stays on while the app is in front (no sleep in the middle of a test).
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         ContextCompat.registerReceiver(
             this, usbReceiver,
             IntentFilter().apply {
@@ -70,6 +72,14 @@ class MainActivity : ComponentActivity() {
 
     /** Opened by plugging a node in: Android has already granted the device. */
     private fun handle(i: Intent?) {
+        if (i?.action == Intent.ACTION_SEND) {
+            @Suppress("DEPRECATION")
+            val uri = IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, android.net.Uri::class.java)
+                ?: (i.extras?.get(Intent.EXTRA_STREAM) as? android.net.Uri)
+            android.util.Log.i("OpalTester", "share intent: $uri, peer ${model.chatPeer}")
+            if (uri != null) model.shareImage(uri)
+            return
+        }
         if (i?.action != UsbManager.ACTION_USB_DEVICE_ATTACHED) return
         val d = IntentCompat.getParcelableExtra(i, UsbManager.EXTRA_DEVICE, UsbDevice::class.java) ?: return
         if (CdcAcm.isOpalNode(d)) model.connect(d)

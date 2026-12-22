@@ -24,13 +24,19 @@ import org.json.JSONObject
 /*
  * Application conventions on top of OPAL (this app only, not part of the protocol):
  *   attribute 1 = display name (UTF-8), attribute 2 = status text (UTF-8)
- *   unicast payload starting with 0x01 = ping <seq:4>, 0x02 = pong <seq:4>, anything else = UTF-8 text
+ *   unicast payload starting with 0x01 = ping <seq:4>, 0x02 = pong <seq:4>,
+ *     0x03 = file start <id:4><size:4><chunks:2><mime_len:1><mime><name>,
+ *     0x04 = file chunk <id:4><index:2><data, at most FILE_CHUNK bytes>, anything else = UTF-8 text.
+ *   A file is sent chunk after chunk, each waiting for its MAC ACK (stop-and-wait, 3 retries).
  * Text sent from the node's console (`send`, `bcast`) shows up as chat, so a phone can talk to a PC.
  */
 const val ATTR_NAME = 1
 const val ATTR_STATUS = 2
 private const val PING: Byte = 1
 private const val PONG: Byte = 2
+private const val FILE_START: Byte = 3
+private const val FILE_CHUNK: Byte = 4
+const val FILE_CHUNK_BYTES = 1200
 const val PUBLIC = "public"
 
 data class SelfInfo(
@@ -65,7 +71,28 @@ data class Msg(
     val rssi: Int? = null,
     val error: String? = null,
     val from: String? = null, // sender of a public group message
+    val file: FileInfo? = null,
 )
+
+/** An image or file being sent or received, chunk by chunk. */
+data class FileInfo(
+    val name: String,
+    val mime: String,
+    val size: Int,
+    val chunks: Int,
+    val done: Int = 0,
+    val startedNs: Long = SystemClock.elapsedRealtimeNanos(),
+    val elapsedMs: Double? = null,
+    val retries: Int = 0,
+    val bitmap: android.graphics.Bitmap? = null,
+    val path: String? = null,
+)
+
+private class Incoming(val msgId: Long, val size: Int, val chunks: Int, val name: String, val mime: String) {
+    val data = ByteArray(size)
+    val have = BooleanArray(chunks)
+    var count = 0
+}
 
 data class LogLine(val at: Long, val text: String, val kind: Char) // '>' sent, '<' received, '!' app
 
@@ -84,8 +111,11 @@ class MeshModel(app: Application) : AndroidViewModel(app) {
         private set
     var channelState by mutableStateOf("social")
         private set
-    var myName by mutableStateOf(Build.MODEL ?: "phone")
-    var myStatus by mutableStateOf("")
+    /** Conversation open in the Chat tab; a picture shared from another app goes there. */
+    var chatPeer by mutableStateOf(PUBLIC)
+    private val prefs = app.getSharedPreferences("opal", android.content.Context.MODE_PRIVATE)
+    var myName by mutableStateOf(prefs.getString("name", null) ?: Build.MODEL ?: "phone")
+    var myStatus by mutableStateOf(prefs.getString("status", "") ?: "")
     val nbrs = mutableStateMapOf<String, Nbr>()
     val messages = mutableStateListOf<Msg>()
     val log = mutableStateListOf<LogLine>()
@@ -93,6 +123,10 @@ class MeshModel(app: Application) : AndroidViewModel(app) {
     var stats by mutableStateOf<JSONObject?>(null)
         private set
     private val pingSent = HashMap<Int, Long>()
+    private val ackWait = HashMap<Long, kotlinx.coroutines.CompletableDeferred<Boolean>>()
+    private val ackEarly = HashMap<Long, Boolean>()
+    private val incoming = HashMap<String, Incoming>() // key "src/id"
+    private var fileIds = (System.nanoTime() and 0x7fffffff).toInt()
 
     fun devices(): List<UsbDevice> = usb.deviceList.values.filter { CdcAcm.isOpalNode(it) }
 
@@ -211,6 +245,8 @@ class MeshModel(app: Application) : AndroidViewModel(app) {
             }
             "ack" -> {
                 val h = e.getLong("h")
+                val ok = e.optBoolean("delivered")
+                ackWait.remove(h)?.complete(ok) ?: run { ackEarly[h] = ok; if (ackEarly.size > 256) ackEarly.clear() }
                 val i = messages.indexOfLast { it.outgoing && it.handle == h }
                 if (i >= 0) {
                     val m = messages[i]
@@ -241,7 +277,127 @@ class MeshModel(app: Application) : AndroidViewModel(app) {
             }
             return
         }
+        if (d.size >= 12 && d[0] == FILE_START) {
+            val id = be32(d, 1)
+            val size = be32(d, 5)
+            val chunks = ((d[9].toInt() and 0xff) shl 8) or (d[10].toInt() and 0xff)
+            val ml = d[11].toInt() and 0xff
+            if (size <= 0 || size > 4_000_000 || d.size < 12 + ml) return
+            val mime = String(d, 12, ml, Charsets.UTF_8)
+            val name = String(d, 12 + ml, d.size - 12 - ml, Charsets.UTF_8)
+            val m = Msg(++msgIds, false, src, name, delivery = Delivery.RECEIVED, rssi = rssi,
+                file = FileInfo(name, mime, size, chunks))
+            messages += m
+            incoming["$src/$id"] = Incoming(m.id, size, chunks, name, mime)
+            return
+        }
+        if (d.size >= 7 && d[0] == FILE_CHUNK) {
+            val id = be32(d, 1)
+            val idx = ((d[5].toInt() and 0xff) shl 8) or (d[6].toInt() and 0xff)
+            val inc = incoming["$src/$id"] ?: return
+            if (idx >= inc.chunks || inc.have[idx]) return
+            val off = idx * FILE_CHUNK_BYTES
+            val n = minOf(d.size - 7, inc.size - off)
+            if (n <= 0) return
+            System.arraycopy(d, 7, inc.data, off, n)
+            inc.have[idx] = true
+            inc.count++
+            update(inc.msgId) { it.copy(file = it.file?.copy(done = inc.count)) }
+            if (inc.count == inc.chunks) {
+                incoming.remove("$src/$id")
+                viewModelScope.launch(Dispatchers.Default) {
+                    val dir = java.io.File(getApplication<Application>().getExternalFilesDir(null), "received").apply { mkdirs() }
+                    val f = java.io.File(dir, inc.name.replace('/', '_'))
+                    runCatching { f.writeBytes(inc.data) }
+                    val bmp = if (inc.mime.startsWith("image/"))
+                        android.graphics.BitmapFactory.decodeByteArray(inc.data, 0, inc.size) else null
+                    withContext(Dispatchers.Main) {
+                        update(inc.msgId) {
+                            val fi = it.file!!
+                            it.copy(file = fi.copy(bitmap = bmp, path = f.path,
+                                elapsedMs = (SystemClock.elapsedRealtimeNanos() - fi.startedNs) / 1e6))
+                        }
+                        addLog("received ${inc.name} (${inc.size} B) → ${f.path}", '!')
+                    }
+                }
+            }
+            return
+        }
         messages += Msg(++msgIds, false, src, String(d, Charsets.UTF_8), delivery = Delivery.RECEIVED, rssi = rssi)
+    }
+
+    private fun be32(d: ByteArray, o: Int) = ((d[o].toInt() and 0xff) shl 24) or ((d[o + 1].toInt() and 0xff) shl 16) or
+        ((d[o + 2].toInt() and 0xff) shl 8) or (d[o + 3].toInt() and 0xff)
+
+    private fun put32(v: Int) = byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte())
+
+    /** Unicast that waits for the MAC ACK; retries up to 3 times. Returns the number of retries used. */
+    private suspend fun sendAcked(peer: String, payload: ByteArray): Int {
+        repeat(4) { attempt ->
+            val r = req("send", peer, payload.hex())
+            val h = r.getLong("h")
+            val early = ackEarly.remove(h)
+            val ok = early ?: run {
+                val w = kotlinx.coroutines.CompletableDeferred<Boolean>()
+                ackWait[h] = w
+                kotlinx.coroutines.withTimeoutOrNull(3000) { w.await() } ?: false.also { ackWait.remove(h) }
+            }
+            if (ok) return attempt
+        }
+        throw NodeError("not acknowledged after 4 attempts")
+    }
+
+    fun shareImage(uri: android.net.Uri) {
+        if (chatPeer == PUBLIC) addLog("shared picture ignored: open a neighbour's chat first", '!')
+        else sendImage(chatPeer, uri)
+    }
+
+    /** Sends a picked image: shrunk to 800 px JPEG first, so a phone photo stays around 50-80 KB. */
+    fun sendImage(peer: String, uri: android.net.Uri) {
+        if (peer == PUBLIC) return
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val (bytes, bmp) = try {
+                withContext(Dispatchers.Default) {
+                val src = app.contentResolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it) }
+                val k = 800.0 / maxOf(src.width, src.height)
+                val b = if (k < 1) android.graphics.Bitmap.createScaledBitmap(src, (src.width * k).toInt(), (src.height * k).toInt(), true) else src
+                val out = java.io.ByteArrayOutputStream()
+                b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, out)
+                out.toByteArray() to b
+                }
+            } catch (t: Throwable) {
+                addLog("cannot read the picture: ${t.message}", '!')
+                android.util.Log.w("OpalTester", "cannot read $uri", t)
+                return@launch
+            }
+            val name = "photo-${System.currentTimeMillis() / 1000}.jpg"
+            sendFile(peer, name, "image/jpeg", bytes, bmp)
+        }
+    }
+
+    private suspend fun sendFile(peer: String, name: String, mime: String, data: ByteArray, bmp: android.graphics.Bitmap?) {
+        val chunks = (data.size + FILE_CHUNK_BYTES - 1) / FILE_CHUNK_BYTES
+        val id = ++fileIds
+        val m = Msg(++msgIds, true, peer, name, delivery = Delivery.SENDING,
+            file = FileInfo(name, mime, data.size, chunks, bitmap = bmp))
+        messages += m
+        try {
+            val mb = mime.toByteArray()
+            var retries = sendAcked(peer, byteArrayOf(FILE_START) + put32(id) + put32(data.size) +
+                byteArrayOf((chunks ushr 8).toByte(), chunks.toByte(), mb.size.toByte()) + mb + name.toByteArray())
+            for (i in 0 until chunks) {
+                val part = data.copyOfRange(i * FILE_CHUNK_BYTES, minOf(data.size, (i + 1) * FILE_CHUNK_BYTES))
+                retries += sendAcked(peer, byteArrayOf(FILE_CHUNK) + put32(id) + byteArrayOf((i ushr 8).toByte(), i.toByte()) + part)
+                update(m.id) { it.copy(delivery = Delivery.QUEUED, file = it.file?.copy(done = i + 1, retries = retries)) }
+            }
+            update(m.id) {
+                val fi = it.file!!
+                it.copy(delivery = Delivery.DELIVERED, file = fi.copy(elapsedMs = (SystemClock.elapsedRealtimeNanos() - fi.startedNs) / 1e6))
+            }
+        } catch (t: Throwable) {
+            update(m.id) { it.copy(delivery = Delivery.FAILED, error = t.message) }
+        }
     }
 
     fun send(peer: String, text: String) {
@@ -286,9 +442,12 @@ class MeshModel(app: Application) : AndroidViewModel(app) {
     fun rendezvous(peer: String, channel: Int = 11, leaseS: Int = 10) =
         act("Rendezvous requested on channel $channel") { req("rdv", peer, channel.toString(), leaseS.toString()) }
 
-    fun publishName() = act(null) { req("attr", ATTR_NAME.toString(), myName.take(32).toByteArray().hex()) }
+    fun publishName() = act(null) {
+        prefs.edit().putString("name", myName).apply()
+        req("attr", ATTR_NAME.toString(), myName.take(32).toByteArray().hex()) }
 
     fun publishStatus() = act(null) {
+        prefs.edit().putString("status", myStatus).apply()
         if (myStatus.isEmpty()) req("attr", ATTR_STATUS.toString())
         else req("attr", ATTR_STATUS.toString(), myStatus.toByteArray().copyOf(minOf(32, myStatus.toByteArray().size)).hex())
     }
