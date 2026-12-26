@@ -24,7 +24,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::os::fd::FromRawFd;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::sync::atomic::{AtomicU16, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -152,10 +152,22 @@ struct Stats {
     drop_filtered: AtomicU64,
 }
 
+/// A local client. Its frames go through a queue to a writer thread of its own, so a client that does
+/// not read can never stall the daemon (and with it the controller's USB): when its queue is full, frames
+/// for it are dropped, and only for it.
 struct Client {
-    w: UnixStream,
+    tx: mpsc::SyncSender<Vec<u8>>,
     subs: HashSet<u32>,
     sub_all: bool,
+}
+
+const CLIENT_QUEUE: usize = 1024; // frames
+
+impl Client {
+    /// False once the client is gone.
+    fn send(&self, f: Vec<u8>) -> bool {
+        !matches!(self.tx.try_send(f), Err(mpsc::TrySendError::Disconnected(_)))
+    }
 }
 
 struct Daemon {
@@ -340,7 +352,7 @@ impl Daemon {
 
     fn to_clients(&self, raw: &[u8]) {
         let f = frame(raw);
-        self.clients.lock().unwrap().retain(|_, c| c.w.write_all(&f).is_ok());
+        self.clients.lock().unwrap().retain(|_, c| c.send(f.clone()));
     }
 
     fn svc_to_client(c: &mut Client, addr: &Addr, svcs: &[(u32, Vec<u8>)], force: bool) -> bool {
@@ -356,7 +368,7 @@ impl Daemon {
             p.push(d.len() as u8);
             p.extend_from_slice(d);
         }
-        c.w.write_all(&frame(&p)).is_ok()
+        c.send(frame(&p))
     }
 
     fn on_event(&self, ev: Event, raw: Vec<u8>) {
@@ -372,7 +384,7 @@ impl Daemon {
                 p.extend_from_slice(&ctag.to_le_bytes());
                 p.push(delivered as u8);
                 if let Some(c) = self.clients.lock().unwrap().get_mut(&cid) {
-                    let _ = c.w.write_all(&frame(&p));
+                    c.send(frame(&p));
                 }
             }
             Event::Nbr(n) => {
@@ -430,8 +442,17 @@ impl Daemon {
 
     fn client(self: &Arc<Self>, s: UnixStream) {
         let id = self.next_client.fetch_add(1, Ordering::Relaxed);
-        let Ok(w) = s.try_clone() else { return };
-        self.clients.lock().unwrap().insert(id, Client { w, subs: HashSet::new(), sub_all: false });
+        let Ok(mut w) = s.try_clone() else { return };
+        let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(CLIENT_QUEUE);
+        thread::spawn(move || {
+            for f in rx {
+                if w.write_all(&f).is_err() {
+                    break;
+                }
+            }
+            let _ = w.shutdown(std::net::Shutdown::Both); // ends the reader too
+        });
+        self.clients.lock().unwrap().insert(id, Client { tx, subs: HashSet::new(), sub_all: false });
         let mut r = s;
         let mut d = Deframer::default();
         let mut buf = [0u8; 4096];
@@ -450,7 +471,7 @@ impl Daemon {
         let mut p = vec![0x80, opc, seq, st as u8];
         p.extend_from_slice(body);
         if let Some(c) = self.clients.lock().unwrap().get_mut(&cid) {
-            let _ = c.w.write_all(&frame(&p));
+            c.send(frame(&p));
         }
     }
 

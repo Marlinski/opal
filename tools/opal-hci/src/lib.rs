@@ -536,9 +536,11 @@ impl Controller {
             f.0 += 1;
         }
         let f = if packet.is_empty() { vec![0, 0] } else { frame(packet) };
+        // No flush: on a serial port it is tcdrain, which waits until the controller has taken the bytes. That
+        // costs a USB round trip per packet, and blocks for ever, whatever the write timeout, if the controller
+        // stops reading. The credits are the flow control; a write that times out returns an error.
         let mut w = self.w.lock().unwrap();
-        w.write_all(&f)?;
-        w.flush()
+        w.write_all(&f)
     }
 
     /// Runs a command; returns its status and result bytes.
