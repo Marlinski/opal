@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-23T17:17:16+01:00",
+  "git": "aeabc3d-dirty",
+  "git_diff_sha256": "7c31c1af55049cb7",
+  "kernel": "Linux 7.3.9-arch1-1",
+  "cpu": "Intel(R) Core(TM) i5-3210M CPU @ 2.50GHz",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "iperf3": "iperf 3.21 (cJSON 1.7.15)",
+  "ncat": "Ncat: Version 7.991 ( https://nmap.org/ncat )",
+  "ping": "ping from iputils 20250605",
+  "board_A": {"api": 2, "chip": "esp32c6", "rev": 2, "firmware": "aeabc3d-dirty", "name": "c6-fe91", "addr": "ca:a1:c6:20:24:90", "pub": "e1238219a951ec33ddd97bf37a61ae465c78786c2d31ce129370aa211649ee6f", "channel": 6, "privacy": false, "epoch": 0, "features": 7, "ota": true, "pending_verify": false, "partition": "ota_0", "credits": 8},
+  "board_B": {"api": 2, "chip": "esp32c6", "rev": 2, "firmware": "aeabc3d-dirty", "name": "c6-fe91", "addr": "e2:33:a8:fb:7f:ef", "pub": "73fd6979f814fb8b09dda1ee627bc163eb2e76288f8932db0eeb4e79dd3eb967", "channel": 6, "privacy": false, "epoch": 0, "features": 7, "ota": true, "pending_verify": false, "partition": "ota_0", "credits": 8}
+}

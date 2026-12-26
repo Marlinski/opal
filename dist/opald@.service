@@ -1,0 +1,25 @@
+[Unit]
+Description=OPAL dongle on /dev/%I
+BindsTo=dev-%i.device
+After=dev-%i.device
+
+[Service]
+ExecStart=/usr/local/bin/opald /dev/%I
+# not an OPAL controller: not a failure
+SuccessExitStatus=3
+Restart=on-failure
+RestartSec=2
+# root, but with no capability other than CAP_NET_ADMIN: the tty is root's, the TUN needs NET_ADMIN
+User=root
+RuntimeDirectory=opal
+RuntimeDirectoryPreserve=yes
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+DeviceAllow=/dev/net/tun rw
+DeviceAllow=/dev/%I rw
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

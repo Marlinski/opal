@@ -20,6 +20,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import dev.opal.tester.node.MeshModel
+import dev.opal.tester.net.OpalVpnService
+import android.net.VpnService
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import dev.opal.tester.usb.CdcAcm
 
 class MainActivity : ComponentActivity() {
@@ -30,8 +37,32 @@ class MainActivity : ComponentActivity() {
             val d = IntentCompat.getParcelableExtra(i, UsbManager.EXTRA_DEVICE, UsbDevice::class.java) ?: return
             when (i.action) {
                 ACTION_PERMISSION -> if (i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) model.connect(d)
-                UsbManager.ACTION_USB_DEVICE_DETACHED -> if (CdcAcm.isOpalNode(d)) model.disconnect()
+                UsbManager.ACTION_USB_DEVICE_DETACHED -> if (CdcAcm.isOpalNode(d) && model.connected) model.disconnect()
+                // back after a firmware update (or plugged in while the app is open)
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> if (CdcAcm.isOpalNode(d)) lifecycleScope.launch {
+                    delay(1500) // let the node boot
+                    connectTo(d)
+                }
             }
+        }
+    }
+
+    private val vpnConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == RESULT_OK) startVpnService() else model.addLog("OPAL VPN refused: chat needs it", '!')
+    }
+
+    /** The OPAL IP interface: asks for the VPN permission the first time. */
+    private fun startVpn() {
+        val consent = VpnService.prepare(this)
+        if (consent != null) vpnConsent.launch(consent) else startVpnService()
+    }
+
+    private fun startVpnService() {
+        startService(Intent(this, OpalVpnService::class.java))
+        lifecycleScope.launch {
+            delay(500)
+            model.vpnChanged()
+            model.addLog("OPAL VPN: ${model.vpn}", '!')
         }
     }
 
@@ -45,6 +76,7 @@ class MainActivity : ComponentActivity() {
             IntentFilter().apply {
                 addAction(ACTION_PERMISSION)
                 addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+                addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
             },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
@@ -54,10 +86,11 @@ class MainActivity : ComponentActivity() {
                 colorScheme = if (dark) darkColorScheme(primary = Color(0xFF338CED))
                 else lightColorScheme(primary = Color(0xFF257DE0)),
             ) {
-                App(model, onConnect = ::connectFirst)
+                App(model, onConnect = ::connectFirst, restartVpn = ::startVpn)
             }
         }
         handle(intent)
+        lifecycleScope.launch { snapshotFlow { model.connected }.collect { if (it) startVpn() } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -86,7 +119,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun connectFirst() {
-        val d = model.devices().firstOrNull() ?: return
+        connectTo(model.devices().firstOrNull() ?: return)
+    }
+
+    private fun connectTo(d: UsbDevice) {
+        if (model.connected) return
         if (model.hasPermission(d)) {
             model.connect(d)
             return

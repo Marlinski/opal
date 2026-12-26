@@ -1,0 +1,84 @@
+{
+ "date": "2026-12-26",
+ "kind": "txpower",
+ "runs": [
+  {
+   "run": 1,
+   "dbm": 20,
+   "placement": "side by side",
+   "pair": "2A94-2ABC",
+   "unicast_86dd_100": 50,
+   "unicast_86dd_1440": 0,
+   "unicast_88b5_1440": 1,
+   "group_0800_100": 18,
+   "group_0800_1440": 3
+  },
+  {
+   "run": 2,
+   "dbm": 10,
+   "placement": "side by side",
+   "pair": "2A94-2ABC",
+   "unicast_86dd_100": 50,
+   "unicast_86dd_1440": 47,
+   "unicast_88b5_1440": 50,
+   "group_0800_100": 39,
+   "group_0800_1440": 3
+  },
+  {
+   "run": 3,
+   "dbm": 10,
+   "placement": "1 m",
+   "pair": "2A94-2ABC",
+   "unicast_86dd_100": 50,
+   "unicast_86dd_1440": 50,
+   "unicast_88b5_1440": 50,
+   "group_0800_100": 48,
+   "group_0800_1440": 21
+  },
+  {
+   "run": 4,
+   "dbm": 20,
+   "placement": "close",
+   "pair": "2ABC-2BE4",
+   "unicast_86dd_100": 50,
+   "unicast_86dd_1440": 50,
+   "unicast_88b5_1440": 50,
+   "group_0800_100": 50,
+   "group_0800_1440": 46
+  },
+  {
+   "run": 5,
+   "dbm": 14,
+   "placement": "close",
+   "pair": "2ABC-2BE4",
+   "unicast_86dd_100": 50,
+   "unicast_86dd_1440": 50,
+   "unicast_88b5_1440": 50,
+   "group_0800_100": 48,
+   "group_0800_1440": 45
+  },
+  {
+   "run": 6,
+   "dbm": 10,
+   "placement": "close",
+   "pair": "2ABC-2BE4",
+   "unicast_86dd_100": 50,
+   "unicast_86dd_1440": 50,
+   "unicast_88b5_1440": 50,
+   "group_0800_100": 50,
+   "group_0800_1440": 35
+  },
+  {
+   "run": 7,
+   "dbm": 20,
+   "placement": "1 m",
+   "pair": "2A94-2ABC",
+   "unicast_86dd_100": 50,
+   "unicast_86dd_1440": 50,
+   "unicast_88b5_1440": 50,
+   "group_0800_100": 50,
+   "group_0800_1440": 50
+  }
+ ],
+ "default_tx_power_dbm": 20
+}

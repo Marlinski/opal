@@ -28,13 +28,14 @@ typedef struct {
     /* observed events */
     int ev[5]; /* per opal_nbr_event_t */
     int rx_count;
+    uint16_t last_rx_proto, last_group_proto;
     char last_rx[256];
     opal_addr_t last_rx_src;
     int confirm_ok, confirm_fail;
     int group_pub, group_priv;
     char last_group[256];
-    int attr_count;
-    opal_attr_t last_attr;
+    int svc_calls, svc_n; /* services callback: calls, size of the last set */
+    opal_svc_t svc[OPAL_MAX_SERVICES];
     int chan_events;
     opal_chan_state_t chan_state;
     int contact_added;

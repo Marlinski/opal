@@ -165,7 +165,7 @@ static void b_lost(void)
         opal_addr_t d;
         memcpy(d.b, sim_nodes[1].addr, 6);
         while (sim_nodes[0].ev[OPAL_NBR_LOST] < 2 && sim_now - t0 < 60000) {
-            opal_send(sim_nodes[0].o, &d, (const uint8_t *)"x", 1, NULL);
+            opal_send(sim_nodes[0].o, &d, OPAL_PROTO_LOCAL1, (const uint8_t *)"x", 1, NULL);
             sim_run(5);
         }
         fprintf(f, "traffic,%d,%u\n", r, sim_now - t0);

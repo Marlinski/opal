@@ -5,7 +5,7 @@ The rules every run follows are in `AGENTS.md` (section *Benchmarks and experime
 
 | File | What it is | Written by |
 |---|---|---|
-| `report.html` | The report: findings, figures with table views, method, comparison with earlier runs | `tools/bench_report.py report` |
+| `report.html` | The report: findings, figures with table views, method, comparison with earlier runs | `tools/bench_report.py report` (simulator and radio runs), `tools/ip_report.py` (IP), `tools/tx_report.py` (transmit power) |
 | `raw/sim_*.csv` | Simulator measurements, one row per run | `tests/host/bench_opal_{default,noseen}` |
 | `raw/hw_*.csv` | Hardware measurements, one row per sample | `tools/hw_bench.py` |
 | `raw/hw_env*.json` | What the boards reported: chip, firmware commit, build options, neighbour table | `tools/hw_bench.py` |
@@ -31,3 +31,5 @@ python3 tools/bench_report.py collect $D && python3 tools/bench_report.py report
 | Run | Firmware | What changed |
 |---|---|---|
 | [2026-12-22](2026-12-22/report.html) | 41164d0 | First run: v1 on one ESP32-S3 and one ESP32-C6; found and fixed lost transmit confirms |
+| [2026-12-23-ip](2026-12-23-ip/report.html) | aeabc3d + diff | IP over OPAL between two ESP32-C6, each behind its own opald: ping, TCP (iperf3), netcat; found and fixed the HCI overflow (data credits) |
+| [2026-12-26-txpower](2026-12-26-txpower/report.html) | aeabc3d + diff | Three new ESP32-S3: delivery at 20, 14 and 10 dBm, side by side and 1 m apart; 20 dBm kept as the default; first-run losses not reproduced |

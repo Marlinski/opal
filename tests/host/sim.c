@@ -130,11 +130,12 @@ static void cb_nbr(void *c, const opal_nbr_info_t *i, opal_nbr_event_t ev)
     }
 }
 
-static void cb_rx(void *c, const opal_addr_t *src, const uint8_t *d, size_t len, int8_t rssi)
+static void cb_rx(void *c, const opal_addr_t *src, uint16_t proto, const uint8_t *d, size_t len, int8_t rssi)
 {
     sim_node_t *n = c;
     (void)rssi;
     n->rx_count++;
+    n->last_rx_proto = proto;
     n->last_rx_src = *src;
     snprintf(n->last_rx, sizeof n->last_rx, "%.*s", (int)len, (const char *)d);
 }
@@ -149,11 +150,13 @@ static void cb_confirm(void *c, uint32_t h, bool ok)
         n->confirm_fail++;
 }
 
-static void cb_group(void *c, const opal_addr_t *src, bool pub, const uint8_t *d, size_t len, int8_t rssi)
+static void cb_group(void *c, const opal_addr_t *src, bool pub, uint16_t proto, const uint8_t *d, size_t len,
+                     int8_t rssi)
 {
     (void)src;
     (void)rssi;
     sim_node_t *n = c;
+    n->last_group_proto = proto;
     if (pub)
         n->group_pub++;
     else
@@ -161,12 +164,13 @@ static void cb_group(void *c, const opal_addr_t *src, bool pub, const uint8_t *d
     snprintf(n->last_group, sizeof n->last_group, "%.*s", (int)len, (const char *)d);
 }
 
-static void cb_attr(void *c, const opal_addr_t *src, const opal_attr_t *a)
+static void cb_svc(void *c, const opal_addr_t *src, const opal_svc_t *s, int ns)
 {
     (void)src;
     sim_node_t *n = c;
-    n->attr_count++;
-    n->last_attr = *a;
+    n->svc_calls++;
+    n->svc_n = ns;
+    for (int i = 0; i < ns && i < OPAL_MAX_SERVICES; i++) n->svc[i] = s[i];
 }
 
 static void cb_chan(void *c, opal_chan_state_t st, uint8_t ch, const opal_addr_t *peer, uint32_t lease)
@@ -192,7 +196,7 @@ static void create(int i)
 {
     sim_node_t *n = &sim_nodes[i];
     opal_port_t port = {n, p_now, p_random, p_tx, p_set_channel, p_set_address, p_load, p_store};
-    opal_callbacks_t cb = {n, cb_nbr, cb_rx, cb_confirm, cb_group, cb_attr, cb_chan, cb_contact};
+    opal_callbacks_t cb = {n, cb_nbr, cb_rx, cb_confirm, cb_group, cb_svc, cb_chan, cb_contact};
     n->o = opal_create(&n->cfg, &port, &cb);
 }
 

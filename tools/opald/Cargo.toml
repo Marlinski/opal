@@ -1,0 +1,10 @@
+[package]
+name = "opald"
+version = "0.2.0"
+edition = "2024"
+description = "OPAL host daemon: one per dongle; IP over OPAL on a TUN interface, and an HCI socket for local apps"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+libc = "0.2.192"
+opal-hci = { path = "../opal-hci" }

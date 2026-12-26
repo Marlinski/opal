@@ -1,0 +1,20 @@
+{
+  "ip_ping6_rtt_ms_median": {
+    "56B": 6.68,
+    "1392B": 25.0
+  },
+  "ip_ping_loss": {
+    "v6_56": 0.0,
+    "v6_1392": 0.0,
+    "v4_56": 0.0,
+    "v4_1412": 0.0,
+    "ll_56": 0.0
+  },
+  "ip_tcp_mbps_median": 2.049,
+  "ip_tcp_mbps_range": [
+    1.91,
+    2.397
+  ],
+  "ip_nc_1MiB_s": 3.566804128,
+  "ip_nc_sha_match": true
+}

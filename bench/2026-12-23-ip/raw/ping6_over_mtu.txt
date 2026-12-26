@@ -1,0 +1,8 @@
+PING fd4f:5041:4c00:0:3045:a8b3:73fe:cd3c (fd4f:5041:4c00:0:3045:a8b3:73fe:cd3c) 1400 data bytes
+1408 bytes from fd4f:5041:4c00:0:3045:a8b3:73fe:cd3c: icmp_seq=1 ttl=64 time=25.0 ms
+1408 bytes from fd4f:5041:4c00:0:3045:a8b3:73fe:cd3c: icmp_seq=2 ttl=64 time=26.5 ms
+1408 bytes from fd4f:5041:4c00:0:3045:a8b3:73fe:cd3c: icmp_seq=3 ttl=64 time=25.6 ms
+
+--- fd4f:5041:4c00:0:3045:a8b3:73fe:cd3c ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 402ms
+rtt min/avg/max/mdev = 24.995/25.676/26.481/0.612 ms

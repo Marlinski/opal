@@ -27,7 +27,7 @@ static opal_addr_t A(int i)
 static int send_str(int from, int to, const char *s)
 {
     opal_addr_t d = A(to);
-    return opal_send(sim_nodes[from].o, &d, (const uint8_t *)s, strlen(s), NULL);
+    return opal_send(sim_nodes[from].o, &d, OPAL_PROTO_LOCAL1, (const uint8_t *)s, strlen(s), NULL);
 }
 
 /* ms until every pair in [0, n) knows each other, or -1 */
@@ -151,7 +151,7 @@ static void t_group(void)
     sim_init(3, NULL);
     for (int i = 0; i < 3; i++) sim_start(i);
     sim_run(100);
-    opal_group_send(sim_nodes[0].o, true, (const uint8_t *)"public news", 11);
+    opal_group_send(sim_nodes[0].o, true, OPAL_PROTO_LOCAL1, (const uint8_t *)"public news", 11);
     sim_run(3);
     CHECK(sim_nodes[1].group_pub == 1 && sim_nodes[2].group_pub == 1, "public frame to all");
     uint8_t k[16], k2[16];
@@ -160,27 +160,79 @@ static void t_group(void)
     opal_group_set_key(sim_nodes[0].o, k);
     opal_group_set_key(sim_nodes[1].o, k);
     opal_group_set_key(sim_nodes[2].o, k2);
-    CHECK(opal_group_send(sim_nodes[0].o, false, (const uint8_t *)"members only", 12) == OPAL_OK, "group send");
+    CHECK(opal_group_send(sim_nodes[0].o, false, OPAL_PROTO_LOCAL1, (const uint8_t *)"members only", 12) == OPAL_OK, "group send");
     sim_run(3);
     CHECK(sim_nodes[1].group_priv == 1 && strcmp(sim_nodes[1].last_group, "members only") == 0, "member got it");
     CHECK(sim_nodes[2].group_priv == 0, "non-member did not");
 }
 
-static void t_attributes(void)
+static void t_services(void)
 {
     sim_init(2, NULL);
     sim_start(0);
     sim_start(1);
     sim_run(20000);
-    opal_attr_publish(sim_nodes[0].o, 7, (const uint8_t *)"48.11,-1.68", 11);
+    int calls = sim_nodes[1].svc_calls;
+    CHECK(opal_svc_register(sim_nodes[0].o, 0x6f70616c, (const uint8_t *)"48.11,-1.68", 11) == OPAL_OK, "register");
     uint32_t t0 = sim_now;
-    while (sim_nodes[1].attr_count == 0 && sim_now - t0 < 5000) sim_run(1);
-    printf("    attribute change propagated in %u ms (from a settled state)\n", sim_now - t0);
-    CHECK(sim_nodes[1].attr_count >= 1 && sim_nodes[1].last_attr.type == 7 &&
-              memcmp(sim_nodes[1].last_attr.value, "48.11,-1.68", 11) == 0,
-          "attribute received");
+    while (sim_nodes[1].svc_calls == calls && sim_now - t0 < 5000) sim_run(1);
+    printf("    service advertisement propagated in %u ms (from a settled state)\n", sim_now - t0);
+    CHECK(sim_nodes[1].svc_n == 1 && sim_nodes[1].svc[0].id == 0x6f70616c && sim_nodes[1].svc[0].len == 11 &&
+              memcmp(sim_nodes[1].svc[0].data, "48.11,-1.68", 11) == 0,
+          "service received");
     CHECK(sim_now - t0 <= 30, "took %u ms", sim_now - t0);
     CHECK(sim_nodes[1].ev[OPAL_NBR_UPDATED] == 1, "UPDATED event");
+    /* the budget: 120 bytes of beacon for all services */
+    uint8_t big[OPAL_SVC_MAX_LEN] = {0};
+    int ok = 0;
+    for (uint32_t id = 1; id <= 8; id++) ok += opal_svc_register(sim_nodes[0].o, id, big, sizeof big) == OPAL_OK;
+    CHECK(ok == 2, "budget: %d more 32-byte services accepted (expected 2)", ok);
+    calls = sim_nodes[1].svc_calls;
+    opal_svc_withdraw(sim_nodes[0].o, 0x6f70616c);
+    t0 = sim_now;
+    while (sim_nodes[1].svc_calls == calls && sim_now - t0 < 5000) sim_run(1);
+    CHECK(sim_nodes[1].svc_n == 2, "withdrawal seen: %d services left", sim_nodes[1].svc_n);
+    /* a host that subscribes late gets the current services again, without a Trickle reset */
+    sim_run(5000);
+    calls = sim_nodes[1].svc_calls;
+    int upd = sim_nodes[1].ev[OPAL_NBR_UPDATED];
+    opal_svc_replay(sim_nodes[1].o);
+    t0 = sim_now;
+    while (sim_nodes[1].svc_calls == calls && sim_now - t0 < 5000) sim_run(1);
+    printf("    services replayed in %u ms\n", sim_now - t0);
+    CHECK(sim_nodes[1].svc_calls == calls + 1 && sim_nodes[1].svc_n == 2, "replay delivered the 2 services");
+    CHECK(sim_now - t0 <= 1100, "replay within one Imax: %u ms", sim_now - t0);
+    CHECK(sim_nodes[1].ev[OPAL_NBR_UPDATED] == upd, "a replay is not an UPDATED event");
+    sim_run(3000);
+    CHECK(sim_nodes[1].svc_calls == calls + 1, "replayed once only");
+}
+
+static void t_protocols(void)
+{
+    sim_init(2, NULL);
+    sim_start(0);
+    sim_start(1);
+    sim_run(3000);
+    opal_addr_t d;
+    memcpy(d.b, sim_nodes[1].addr, 6);
+    CHECK(opal_send(sim_nodes[0].o, &d, OPAL_PROTO_IPV6, (const uint8_t *)"v6", 2, NULL) == OPAL_OK, "send");
+    sim_run(200);
+    CHECK(sim_nodes[1].last_rx_proto == OPAL_PROTO_IPV6 && strcmp(sim_nodes[1].last_rx, "v6") == 0, "unicast proto");
+    opal_group_send(sim_nodes[0].o, true, OPAL_PROTO_IPV4, (const uint8_t *)"v4", 2);
+    sim_run(200);
+    CHECK(sim_nodes[1].last_group_proto == OPAL_PROTO_IPV4 && strcmp(sim_nodes[1].last_group, "v4") == 0,
+          "public group proto");
+    uint8_t key[16] = {1, 2, 3};
+    opal_group_set_key(sim_nodes[0].o, key);
+    opal_group_set_key(sim_nodes[1].o, key);
+    opal_group_send(sim_nodes[0].o, false, OPAL_PROTO_LOCAL1, (const uint8_t *)"k", 1);
+    sim_run(200);
+    CHECK(sim_nodes[1].last_group_proto == OPAL_PROTO_LOCAL1 && strcmp(sim_nodes[1].last_group, "k") == 0,
+          "keyed group proto");
+    /* the largest SDU still fits a frame */
+    static uint8_t big[OPAL_MAX_PAYLOAD];
+    int r = opal_send(sim_nodes[0].o, &d, OPAL_PROTO_IPV6, big, sizeof big, NULL);
+    CHECK(r == OPAL_OK, "1440-byte SDU: %s", opal_err_str(r));
 }
 
 static void t_trickle_density(void)
@@ -351,12 +403,12 @@ static void t_burst(void)
     sim_run(1000);
     opal_addr_t d;
     memcpy(d.b, sim_nodes[1].addr, 6);
-    opal_send(sim_nodes[0].o, &d, (const uint8_t *)"warm", 4, NULL); /* derive the link */
+    opal_send(sim_nodes[0].o, &d, OPAL_PROTO_LOCAL1, (const uint8_t *)"warm", 4, NULL); /* derive the link */
     sim_run(50);
     int ok0 = sim_nodes[0].confirm_ok, fail0 = sim_nodes[0].confirm_fail, rx0 = sim_nodes[1].rx_count;
     int accepted = 0, refused = 0;
     for (int i = 0; i < 60; i++) {
-        int r = opal_send(sim_nodes[0].o, &d, (const uint8_t *)"burst", 5, NULL);
+        int r = opal_send(sim_nodes[0].o, &d, OPAL_PROTO_LOCAL1, (const uint8_t *)"burst", 5, NULL);
         if (r == OPAL_OK)
             accepted++;
         else if (r == OPAL_ERR_RADIO)
@@ -423,7 +475,8 @@ int main(void)
         {"unicast, tamper, replay, no-ACK", t_unicast},
         {"group: public and keyed", t_group},
         {"burst beyond the in-flight table", t_burst},
-        {"attributes", t_attributes},
+        {"services", t_services},
+        {"protocols", t_protocols},
         {"Trickle suppression at density", t_trickle_density},
         {"neighbour loss", t_lost},
         {"channel rendezvous", t_rendezvous},

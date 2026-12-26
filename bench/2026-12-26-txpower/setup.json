@@ -1,0 +1,113 @@
+{
+  "date": "2026-12-26",
+  "subtitle": "Three new ESP32-S3 boards: delivery and latency at 20, 14 and 10 dBm, side by side and 1 m apart",
+  "question": "The first test on the new boards lost almost every full-size frame at 20 dBm. Is it the transmit power, the distance, or the boards?",
+  "preset": "s3 (firmware/opal_node/CMakePresets.json): every feature on, privacy off, 6 Mb/s OFDM, channel 6. Runs 1 to 3: power set at build time (CONFIG_OPAL_TX_POWER_DBM 20, then 10). Runs 4 to 7: power set at run time with CONFIG.SET (tx_power_dbm) on both boards of the pair.",
+  "firmware": "Built from aeabc3d plus the uncommitted changes committed together with this report (git describe: aeabc3d-dirty). Runs 1 to 3 predate the runtime settings; runs 4 to 7 use them, on boards whose NVS had just been erased.",
+  "tools": "ESP-IDF v6.1.1, esptool v5.7.0, Python 3 with pyserial, Linux host (Arch Linux, kernel 7.3).",
+  "boards": {
+    "2A94": {
+      "board": "ESP32-S3 development board, model not recorded (ESP32-S3 QFN56 rev v0.2, 4 MB embedded flash, 2 MB PSRAM)",
+      "usb_id": "28:84:85:69:2A:94",
+      "antenna": "on-board PCB antenna"
+    },
+    "2ABC": {
+      "board": "same model as 2A94",
+      "usb_id": "28:84:85:69:2A:BC",
+      "antenna": "on-board PCB antenna"
+    },
+    "2BE4": {
+      "board": "same model as 2A94",
+      "usb_id": "28:84:85:69:2B:E4",
+      "antenna": "on-board PCB antenna"
+    }
+  },
+  "placement": "All boards on USB cables to the same laptop, line of sight. Runs 1-2: 2A94 and 2ABC side by side, a few centimetres apart. Runs 3 and 7: 2A94 and 2ABC about 1 m apart. Runs 4-6: 2ABC and 2BE4 close together (a few centimetres). No distance was measured.",
+  "channel": "6 (OPAL social channel), 20 MHz",
+  "rf_environment": "Unshielded room in a residential building; other 2.4 GHz traffic neither controlled nor recorded.",
+  "findings": [
+    "<b>20 dBm stays the default.</b> In the four saved runs every unicast frame arrived, and at 20 dBm long group frames, which are sent once, got through 46/50 (close together) and 50/50 (1 m). Lowering the power only lowered the group delivery: 45/50 at 14 dBm, 35/50 at 10 dBm.",
+    "<b>The failures of run 1 were not reproduced.</b> Side by side at 20 dBm, with the first firmware, almost every full-size frame was lost: 0/50 and 1/50 unicast, 3/50 group, and the receiver had heard only 80 of the sender's 165 beacons, with no corrupted or rejected frame counted. At 10 dBm (run 2) unicast recovered through retransmissions; 1 m apart (run 3) it was clean. After the firmware with runtime settings and an NVS erase, the same boards at 20 dBm lost nothing (run 7). Power, distance, firmware and time all changed between run 1 and run 7, so the cause is not established; the setting now allows checking it in seconds if it comes back.",
+    "<b>Unicast hides raw loss.</b> In run 2 every 1440 B unicast arrived, but the median latency doubled (22 ms against 12.5 ms in clean runs) and the 90th percentile reached 64 ms: the radio's retransmissions. Group frames show the raw loss directly, which makes them the better probe of link quality.",
+    "<b>Latency does not depend on power once the link is clean:</b> 3.7 to 4 ms for 100 B unicast, 11.6 to 12.9 ms for 1440 B, 1.6 to 1.9 ms for a 100 B group frame, host to host through two USB links."
+  ],
+  "method": [
+    "<code>tools/opal_hci.py test TX RX</code> on the two boards' USB ports: both attach as HCI hosts, TX waits until RX is in its neighbour table, then sends five series of 50 SDUs, one at a time with 5 ms between them: unicast 100 B and 1440 B with proto 0x86DD, unicast 1440 B with proto 0x88B5, public group 100 B and 1440 B with proto 0x0800.",
+    "An SDU counts as delivered if RX reports it (UNITDATA.ind or GROUP.ind, same proto, same bytes) within 0.5 s. Latency is host to host: from TX's write on USB to RX's indication read on USB, both USB links included.",
+    "Unicast frames are acknowledged and retransmitted by the radio (ESP-NOW); group frames are sent once, so group delivery is the raw frame success rate.",
+    "Runs 4 to 6: before each run, <code>opal_hci.py config PORT tx_power_dbm P</code> on both boards and a 3 s pause. After run 6 both were reset to the default (20 dBm)."
+  ],
+  "limitations": [
+    "50 frames per class, one run per configuration: 46/50 and 50/50 are not statistically different.",
+    "Distances were estimated, not measured, and the two 'close together' placements are not the same.",
+    "Runs 1 to 3 were not saved by the script; their numbers are copied from the console output (raw/runs1-3_transcribed.json).",
+    "Run 1 and run 7 differ in firmware, NVS state and time as well as in placement.",
+    "The 2.4 GHz environment was neither controlled nor recorded."
+  ],
+  "reproduce": "cd firmware/opal_node && idf.py --preset s3 -p PORT_A flash && idf.py --preset s3 -p PORT_B flash && cd ../..\nmkdir -p bench/NEW/raw\nfor p in 20 14 10; do\n  for d in PORT_A PORT_B; do python3 tools/opal_hci.py config $d tx_power_dbm $p; done; sleep 3\n  python3 tools/opal_hci.py test PORT_A PORT_B | tail -1 > bench/NEW/raw/run_${p}dBm.json\ndone\ncp bench/2026-12-26-txpower/setup.json bench/NEW/   # then edit it\npython3 tools/tx_report.py bench/NEW",
+  "runs": [
+    {
+      "run": 1,
+      "tx": "2A94",
+      "rx": "2ABC",
+      "dbm": 20,
+      "placement": "side by side",
+      "firmware": "build-time power",
+      "file": "raw/runs1-3_transcribed.json"
+    },
+    {
+      "run": 2,
+      "tx": "2A94",
+      "rx": "2ABC",
+      "dbm": 10,
+      "placement": "side by side",
+      "firmware": "build-time power",
+      "file": "raw/runs1-3_transcribed.json"
+    },
+    {
+      "run": 3,
+      "tx": "2A94",
+      "rx": "2ABC",
+      "dbm": 10,
+      "placement": "1 m",
+      "firmware": "build-time power",
+      "file": "raw/runs1-3_transcribed.json"
+    },
+    {
+      "run": 4,
+      "tx": "2ABC",
+      "rx": "2BE4",
+      "dbm": 20,
+      "placement": "close",
+      "firmware": "runtime settings",
+      "file": "raw/run4_2ABC-to-2BE4_20dBm.json"
+    },
+    {
+      "run": 5,
+      "tx": "2ABC",
+      "rx": "2BE4",
+      "dbm": 14,
+      "placement": "close",
+      "firmware": "runtime settings",
+      "file": "raw/run5_2ABC-to-2BE4_14dBm.json"
+    },
+    {
+      "run": 6,
+      "tx": "2ABC",
+      "rx": "2BE4",
+      "dbm": 10,
+      "placement": "close",
+      "firmware": "runtime settings",
+      "file": "raw/run6_2ABC-to-2BE4_10dBm.json"
+    },
+    {
+      "run": 7,
+      "tx": "2A94",
+      "rx": "2ABC",
+      "dbm": 20,
+      "placement": "1 m",
+      "firmware": "runtime settings",
+      "file": "raw/run7_2A94-to-2ABC_20dBm.json"
+    }
+  ]
+}

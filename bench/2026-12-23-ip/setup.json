@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-23",
+  "subtitle": "Two ESP32-C6 on one laptop, each behind its own opald in its own network namespace: ping, TCP and netcat over the OPAL link",
+  "preset": "c6 (firmware/opal_node/CMakePresets.json): every feature on, privacy off, 6 Mb/s OFDM, 20 dBm; opald built with cargo --release",
+  "boards": {
+    "A": {"board": "ESP32-C6 development board, model not recorded (ESP32-C6FH4, 4 MB flash)", "usb_id": "10:BD:A3:91:4D:00", "antenna": "on-board PCB antenna"},
+    "B": {"board": "ESP32-C6 development board, model not recorded (ESP32-C6FH4, 4 MB flash)", "usb_id": "10:BD:A3:91:9C:80", "antenna": "on-board PCB antenna"}
+  },
+  "placement": "Both boards on the same desk, each on a USB cable to the same laptop, a few centimetres apart; distance not measured.",
+  "channel": "6 (OPAL social channel), 20 MHz",
+  "rf_environment": "Unshielded room in a residential building; no control over other 2.4 GHz traffic during the run.",
+  "findings": [
+    "<b>IP runs unchanged over OPAL.</b> ping, iperf3 and netcat work between the two namespaces with no configuration: each opald derives its addresses from its node's key, and resolves its neighbour's addresses from the neighbour table (no ARP or Neighbor Discovery on the air).",
+    "<b>No loss in 420 pings</b> (IPv6 ULA, IPv4, link-local, small and full-size). The round trip is about 6.6 ms at 56 B and 25 ms for a full 1440 B packet; most of it is USB and host scheduling (the one-way link latency measured on the HCI is 2.9 ms at 100 B and 12.6 ms at 1440 B).",
+    "<b>TCP reaches about 2 Mb/s</b>, with stalls. A full packet takes about 12.6 ms one way, and the controller returns a data credit when a packet leaves its USB buffer, not when it leaves the radio queue (24 frames). A TCP burst can therefore overflow the radio queue; the lost segments cost a retransmission timeout, seen as seconds at zero. Next step: return the credit when the frame leaves the radio queue, so the backpressure reaches the kernel and nothing is dropped inside the dongle.",
+    "<b>This run found a bug, fixed before it.</b> The first TCP attempt stopped the controller's HCI: the USB-Serial-JTAG driver drops bytes when its receive buffer is full, the console parser then took the middle of a frame for a text line, and ignored the following frame delimiters. Fixed with data credits (INFO announces 8, FLOW.ind returns them) and a parser in which a zero byte always starts a packet."
+  ],
+  "procedure": [
+    "Build the c6 preset and flash both boards (<code>idf.py --preset c6 -p PORT app-flash</code>); build opald (<code>cargo build --release</code> in tools/opald).",
+    "<code>tools/ip_netns_test.sh PORT_A PORT_B OUT</code> records versions and both boards' HCI INFO (meta.json), creates two unprivileged user and network namespaces, starts one opald in each, and waits until each lists the other in its hosts file.",
+    "From A's namespace: 100 pings at 5/s to B's IPv6 address with 56 and 1392 bytes of payload, the same to B's IPv4 address with 56 and 1412 bytes (DF set), 20 to B's link-local address, and 3 of 1400 bytes (over the MTU: the kernel fragments at the source).",
+    "iperf3 server in B's namespace; from A, three 15 s TCP runs to B and three from B (-R), over IPv6, then one 15 s run over IPv4. Goodput is the receiver's count.",
+    "1 MiB of random data from A to B with ncat over TCP, compared by SHA-256.",
+    "opald counters copied at the end (stats_A.txt, stats_B.txt). Report: <code>python3 tools/ip_report.py bench/2026-12-23-ip</code>."
+  ],
+  "limitations": [
+    "One link, two boards a few centimetres apart, so the received signal is strong; nothing here says how IP behaves at range, under interference or with several neighbours.",
+    "One TCP connection at a time; no UDP rate tests and no fairness between flows.",
+    "The firmware was built from an uncommitted tree (repository field), recorded by the SHA-256 of the diff.",
+    "The 2.4 GHz environment was neither controlled nor recorded."
+  ],
+  "reproduce": "cd firmware/opal_node && idf.py --preset c6 -p PORT_A app-flash && idf.py --preset c6 -p PORT_B app-flash && cd ../..\ncargo build --release --manifest-path tools/opald/Cargo.toml\ntools/ip_netns_test.sh PORT_A PORT_B bench/NEW/raw\ncp bench/2026-12-23-ip/setup.json bench/NEW/   # then edit it\npython3 tools/ip_report.py bench/NEW"
+}

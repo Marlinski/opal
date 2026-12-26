@@ -25,6 +25,15 @@ opal_t *opal_esp_lock(void);
 void opal_esp_radio(bool on);
 bool opal_esp_radio_on(void);
 void opal_esp_unlock(void);
+/* Free places in the radio transmit queue: a host interface waits for room instead of losing frames. */
+int opal_esp_tx_room(void);
+
+/* Transmit power ceiling in dBm (2..20), applied at once. Returns 0 or -1. */
+int opal_esp_set_tx_power(int dbm);
+/* The ceiling the radio applies, in 0.25 dBm (the driver rounds to the steps it supports). */
+int opal_esp_tx_power_q(void);
+/* PHY rate of every OPAL frame: 0 = 1, 1 = 2 Mb/s DSSS; 2 = 6, 3 = 12, 4 = 24 Mb/s OFDM. 0 or -1. */
+int opal_esp_set_rate(int idx);
 
 /* Persistent settings of the application, in the same NVS namespace. */
 int opal_esp_load(const char *key, void *buf, size_t len);

@@ -1,0 +1,3 @@
+neighbour_resolved_s .113967594
+A fd4f:5041:4c00:0:252d:a8d5:7c41:d416 / B fd4f:5041:4c00:0:3045:a8b3:73fe:cd3c 10.132.211.162
+nc_1MiB_s 3.566804128 sha_match yes

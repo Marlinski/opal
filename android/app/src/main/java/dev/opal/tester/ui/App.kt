@@ -84,7 +84,7 @@ private enum class Tab(val label: String) { NEIGHBOURS("Neighbours"), CHAT("Chat
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun App(m: MeshModel, onConnect: () -> Unit) {
+fun App(m: MeshModel, onConnect: () -> Unit, restartVpn: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.NEIGHBOURS) }
     Scaffold(
         topBar = {
@@ -93,7 +93,7 @@ fun App(m: MeshModel, onConnect: () -> Unit) {
                     Text("OPAL Tester", fontWeight = FontWeight.SemiBold)
                     val s = m.self
                     Text(
-                        if (m.connected && s != null) "${s.name} · ${s.addr} · ${m.channelState}" else m.status,
+                        if (m.connected && s != null) "${m.myName} · ${s.chip} · ${s.v6}" else m.status,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -128,7 +128,7 @@ fun App(m: MeshModel, onConnect: () -> Unit) {
                 Tab.NEIGHBOURS -> Neighbours(m) { peer -> m.chatPeer = peer; tab = Tab.CHAT }
                 Tab.CHAT -> Chat(m, m.chatPeer) { m.chatPeer = it }
                 Tab.LOG -> Log(m)
-                Tab.NODE -> Node(m)
+                Tab.NODE -> Node(m, restartVpn)
             }
         }
     }
@@ -151,6 +151,7 @@ private fun NotConnected(m: MeshModel, onConnect: () -> Unit) {
         Button(onClick = onConnect, enabled = m.devices().isNotEmpty()) { Text("Connect") }
         Spacer(Modifier.height(12.dp))
         Text(m.status, style = MaterialTheme.typography.bodySmall)
+        m.updating?.let { Spacer(Modifier.height(8.dp)); Text(it, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
@@ -183,12 +184,12 @@ private fun NbrCard(m: MeshModel, n: Nbr, openChat: (String) -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text(n.displayName, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "${n.addr} · ${n.rssi} dBm · heard ${n.ageMs / 1000.0}s ago" +
+                        "${n.v6}\n${n.addr} · ${n.rssi} dBm" +
                             (n.contact?.let { " · contact '$it'" } ?: "") +
                             (n.awayChannel?.let { " · away on ch $it" } ?: ""),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    n.attrs[dev.opal.tester.node.ATTR_STATUS]?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
+                    if (n.statusText.isNotEmpty()) Text("“${n.statusText}”", style = MaterialTheme.typography.bodyMedium)
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -277,23 +278,22 @@ private fun Bubble(m: MeshModel, msg: Msg) {
                         contentScale = ContentScale.FillWidth)
                     Spacer(Modifier.height(6.dp))
                 }
-                Text("${f.name} · ${"%.1f".format(f.size / 1024.0)} KB in ${f.chunks} frames",
+                Text("${f.name} · ${"%.1f".format(f.size / 1024.0)} KB over TCP",
                     style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                 if (f.elapsedMs == null) {
-                    LinearProgressIndicator(progress = { if (f.chunks == 0) 0f else f.done / f.chunks.toFloat() },
+                    LinearProgressIndicator(progress = { if (f.size == 0L) 0f else f.done / f.size.toFloat() },
                         modifier = Modifier.width(220.dp).padding(vertical = 4.dp))
-                    Text("${f.done} / ${f.chunks}", style = MaterialTheme.typography.labelSmall)
+                    Text("${f.done / 1024} / ${f.size / 1024} KB", style = MaterialTheme.typography.labelSmall)
                 } else {
-                    Text("%.2f s · %.0f kbit/s%s".format(f.elapsedMs / 1000, f.size * 8 / f.elapsedMs,
-                        if (f.retries > 0) " · ${f.retries} retries" else ""), style = MaterialTheme.typography.labelSmall)
+                    Text("%.2f s · %.0f kbit/s".format(f.elapsedMs / 1000, f.size * 8 / f.elapsedMs), style = MaterialTheme.typography.labelSmall)
                 }
             }
             val meta = buildString {
                 append(hhmmss.format(Date(msg.at)))
                 when (msg.delivery) {
                     Delivery.SENDING -> append(" · sending")
-                    Delivery.QUEUED -> append(if (msg.peer == PUBLIC) " · sent (no ACK for groups)" else " · on air")
-                    Delivery.DELIVERED -> append(" · delivered").also { msg.ackMs?.let { append(" in %.1f ms".format(it)) } }
+                    Delivery.QUEUED -> append(if (msg.peer == PUBLIC) " · sent to ff02::1 (group frame)" else if (msg.file != null) " · sending over TCP" else " · sent over UDP")
+                    Delivery.DELIVERED -> append(" · delivered")
                     Delivery.NOT_ACKED -> append(" · NOT acknowledged")
                     Delivery.FAILED -> append(" · failed: ${msg.error}")
                     Delivery.RECEIVED -> msg.rssi?.let { append(" · $it dBm") }
@@ -326,9 +326,10 @@ private fun Log(m: MeshModel) {
 }
 
 @Composable
-private fun Node(m: MeshModel) {
+private fun Node(m: MeshModel, restartVpn: () -> Unit) {
     val s = m.self ?: return
     var epoch by remember { mutableIntStateOf(60) }
+    val pickFw = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) m.updateFromFile(uri) }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Card(Modifier.fillMaxWidth()) {
@@ -336,10 +337,36 @@ private fun Node(m: MeshModel) {
                     Text("This node", style = MaterialTheme.typography.titleMedium)
                     Kv("Chip", s.chip)
                     Kv("Firmware", s.firmware)
-                    Kv("Address", s.addr)
+                    Kv("OPAL address", s.addr)
                     Kv("Public key", s.pub.take(16) + "…")
+                    Kv("IPv6", s.v6)
+                    Kv("IPv4", s.v4)
+                    Kv("VPN", if (m.vpn == "off") "off" else "on")
                     Kv("Channel", "${s.channel} (${m.channelState})")
                     Kv("Features", s.features.joinToString(", ").ifEmpty { "core only" })
+                    Kv("Boot slot", s.partition)
+                }
+            }
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Firmware", style = MaterialTheme.typography.titleMedium)
+                    Kv("Running", s.firmware)
+                    val b = m.bundled
+                    Kv("In this app", b?.version ?: "none for ${s.chip}")
+                    if (!s.ota) Text("This node has no second slot: flash it over USB once (idf.py flash).",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    m.updating?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    if (m.updating?.startsWith("Updating") == true) {
+                        LinearProgressIndicator(progress = { m.updateProgress / 100f }, modifier = Modifier.fillMaxWidth())
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { b?.let(m::updateFirmware) }, enabled = b != null && s.ota && m.updating?.startsWith("Updating") != true) {
+                            Text(if (b != null && b.version == s.firmware) "Reinstall" else "Update")
+                        }
+                        OutlinedButton(onClick = { pickFw.launch(arrayOf("*/*")) }, enabled = s.ota) { Text("From a file…") }
+                    }
                 }
             }
         }
@@ -361,14 +388,27 @@ private fun Node(m: MeshModel) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Privacy extension", style = MaterialTheme.typography.titleMedium)
-                            Text("Rotating address every epoch; contacts still recognise you.",
+                            Text("Rotating key and addresses (OPAL and IP) every epoch; contacts still recognise you.",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = s.privacy, enabled = "privacy" in s.features, onCheckedChange = { m.setPrivacy(it, epoch) })
+                        Switch(checked = s.privacy, enabled = "privacy" in s.features, onCheckedChange = { m.setPrivacy(it, epoch, restartVpn) })
                     }
                     OutlinedTextField(epoch.toString(), { v -> v.toIntOrNull()?.let { epoch = it.coerceIn(10, 86400) } },
                         label = { Text("Epoch (s), same on every node") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                }
+            }
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Radio settings", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        TextButton(onClick = m::refreshSettings) { Text(if (m.settings.isEmpty()) "Load" else "Refresh") }
+                    }
+                    if (m.settings.isNotEmpty()) Text("Kept on the node across reboots. Empty a field to return to the default.",
+                        style = MaterialTheme.typography.bodySmall)
+                    m.settings.forEach { st -> SettingRow(st, m) }
                 }
             }
         }
@@ -379,9 +419,7 @@ private fun Node(m: MeshModel) {
                         Text("Counters", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         TextButton(onClick = { m.refreshStats() }) { Text("Refresh") }
                     }
-                    m.stats?.let { st ->
-                        st.keys().asSequence().filter { it != "id" && it != "ok" }.forEach { k -> Kv(k, st.get(k).toString()) }
-                    }
+                    m.stats.forEach { (k, v) -> Kv(k, v) }
                 }
             }
         }
@@ -394,5 +432,24 @@ private fun Kv(k: String, v: String) {
     Row(Modifier.padding(top = 4.dp)) {
         Text(k, Modifier.width(110.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(v, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+    }
+}
+
+
+@Composable
+private fun SettingRow(st: dev.opal.tester.hci.Setting, m: MeshModel) {
+    var text by remember(st.id, st.value) { mutableStateOf(st.value.toString()) }
+    val v = text.toIntOrNull()
+    val valid = text.isEmpty() || (v != null && v in st.min..st.max)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = text, onValueChange = { text = it.filter { c -> c.isDigit() || c == '-' } },
+            label = { Text(st.name) }, singleLine = true, isError = !valid,
+            supportingText = { Text("${st.min}–${st.max}, default ${st.default}" + if (st.afterReboot) ", after a reboot" else "") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = { m.setSetting(st, if (text.isEmpty()) null else v) },
+            enabled = valid && text != st.value.toString()) { Text("Set") }
     }
 }

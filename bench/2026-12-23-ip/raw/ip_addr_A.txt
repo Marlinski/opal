@@ -1,0 +1,4 @@
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+opalA            UNKNOWN        10.57.222.59/8 fd4f:5041:4c00:0:252d:a8d5:7c41:d416/64 fe80::252d:a8d5:7c41:d416/64 
+2: opalA: <POINTOPOINT,MULTICAST,NOARP,UP,LOWER_UP> mtu 1440 qdisc fq_codel state UNKNOWN mode DEFAULT group default qlen 500
+    link/none 

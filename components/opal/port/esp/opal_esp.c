@@ -47,6 +47,7 @@ static struct {
     SemaphoreHandle_t mtx;
     nvs_handle_t nvs;
     bool wifi_up;
+    int8_t tx_dbm; /* configured transmit power ceiling; 0 until loaded */
     uint8_t channel;
     uint8_t mac[6];
     txi_t txq[TXQ];
@@ -105,28 +106,42 @@ static void send_cb(const esp_now_send_info_t *info, esp_now_send_status_t statu
     post_txdone(s.inflight_tag, status == ESP_NOW_SEND_SUCCESS);
 }
 
+static const struct {
+    wifi_phy_mode_t mode;
+    wifi_phy_rate_t rate;
+} RATES[] = {
+    {WIFI_PHY_MODE_11B, WIFI_PHY_RATE_1M_L}, {WIFI_PHY_MODE_11B, WIFI_PHY_RATE_2M_L}, {WIFI_PHY_MODE_11G, WIFI_PHY_RATE_6M},
+    {WIFI_PHY_MODE_11G, WIFI_PHY_RATE_12M},  {WIFI_PHY_MODE_11G, WIFI_PHY_RATE_24M},
+};
 #if CONFIG_OPAL_PHY_RATE_1M
-#define OPAL_PHYMODE WIFI_PHY_MODE_11B
-#define OPAL_RATE WIFI_PHY_RATE_1M_L
+#define DEF_RATE 0
 #elif CONFIG_OPAL_PHY_RATE_2M
-#define OPAL_PHYMODE WIFI_PHY_MODE_11B
-#define OPAL_RATE WIFI_PHY_RATE_2M_L
+#define DEF_RATE 1
 #elif CONFIG_OPAL_PHY_RATE_12M
-#define OPAL_PHYMODE WIFI_PHY_MODE_11G
-#define OPAL_RATE WIFI_PHY_RATE_12M
+#define DEF_RATE 3
 #elif CONFIG_OPAL_PHY_RATE_24M
-#define OPAL_PHYMODE WIFI_PHY_MODE_11G
-#define OPAL_RATE WIFI_PHY_RATE_24M
+#define DEF_RATE 4
 #else
-#define OPAL_PHYMODE WIFI_PHY_MODE_11G
-#define OPAL_RATE WIFI_PHY_RATE_6M
+#define DEF_RATE 2
 #endif
+static int s_rate = DEF_RATE;
 
 static void set_rate(const uint8_t *mac)
 {
-    esp_now_rate_config_t rc = {.phymode = OPAL_PHYMODE, .rate = OPAL_RATE};
+    esp_now_rate_config_t rc = {.phymode = RATES[s_rate].mode, .rate = RATES[s_rate].rate};
     esp_err_t err = esp_now_set_peer_rate_config(mac, &rc);
     if (err != ESP_OK) ESP_LOGW(TAG, "rate config: %s", esp_err_to_name(err));
+}
+
+int opal_esp_set_rate(int idx)
+{
+    if (idx < 0 || idx >= (int)(sizeof RATES / sizeof RATES[0])) return -1;
+    s_rate = idx;
+    if (!s.wifi_up) return 0;
+    esp_now_peer_info_t p;
+    for (bool first = true; esp_now_fetch_peer(first, &p) == ESP_OK; first = false) set_rate(p.peer_addr);
+    set_rate(BCAST);
+    return 0;
 }
 
 static void add_peer(const uint8_t *mac)
@@ -214,6 +229,11 @@ static int p_tx(void *c, const uint8_t dst[6], const uint8_t *f, size_t len, uin
     return 0;
 }
 
+int opal_esp_tx_room(void)
+{
+    return TXQ - s.count;
+}
+
 static int p_set_channel(void *c, uint8_t ch)
 {
     (void)c;
@@ -238,7 +258,8 @@ static int p_set_address(void *c, const uint8_t a[6])
     ESP_ERROR_CHECK(esp_wifi_set_mac(WIFI_IF_STA, a));
     ESP_ERROR_CHECK(esp_wifi_start());
     esp_wifi_set_ps(WIFI_PS_NONE); /* always listening */
-    esp_wifi_set_max_tx_power(CONFIG_OPAL_TX_POWER_DBM * 4); /* unit: 0.25 dBm */
+    if (s.tx_dbm == 0) s.tx_dbm = CONFIG_OPAL_TX_POWER_DBM;
+    esp_wifi_set_max_tx_power(s.tx_dbm * 4); /* unit: 0.25 dBm */
     ESP_ERROR_CHECK(esp_wifi_set_channel(s.channel, WIFI_SECOND_CHAN_NONE));
     ESP_ERROR_CHECK(esp_now_init());
     esp_now_register_recv_cb(recv_cb);
@@ -248,6 +269,21 @@ static int p_set_address(void *c, const uint8_t a[6])
     s.wifi_up = true;
     if (s.busy) post_txdone(s.inflight_tag, false); /* lost with the old ESP-NOW instance */
     return 0;
+}
+
+int opal_esp_set_tx_power(int dbm)
+{
+    if (dbm < 2 || dbm > 20) return -1;
+    s.tx_dbm = (int8_t)dbm;
+    if (s.wifi_up && esp_wifi_set_max_tx_power(s.tx_dbm * 4) != ESP_OK) return -1;
+    return 0;
+}
+
+int opal_esp_tx_power_q(void)
+{
+    int8_t q = 0;
+    if (s.wifi_up && esp_wifi_get_max_tx_power(&q) == ESP_OK) return q;
+    return s.tx_dbm * 4;
 }
 
 int opal_esp_load(const char *key, void *buf, size_t len)

@@ -13,8 +13,8 @@ android {
         applicationId = "dev.opal.tester"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {
@@ -37,3 +37,13 @@ dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 }
+
+// The firmware images the app can install (Node tab, "Update"): the last builds of firmware/opal_node.
+// Build them first: idf.py --preset s3 build && idf.py --preset c6 build
+val copyFirmware by tasks.registering(Copy::class) {
+    val fw = rootProject.file("../firmware/opal_node/build")
+    from(fw.resolve("s3/opal_node.bin")) { rename { "esp32s3.bin" } }
+    from(fw.resolve("c6/opal_node.bin")) { rename { "esp32c6.bin" } }
+    into(file("src/main/assets/firmware"))
+}
+tasks.named("preBuild") { dependsOn(copyFirmware) }

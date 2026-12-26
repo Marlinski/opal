@@ -11,6 +11,10 @@
 #include "esp_console.h"
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
 #include "driver/usb_serial_jtag.h"
+#include "esp_ota_ops.h"
+#include "hci.h"
+#include "settings.h"
+#include "psa/crypto.h"
 #include "driver/usb_serial_jtag_vfs.h"
 #endif
 #include "esp_log.h"
@@ -25,11 +29,10 @@
 #include "nvs_flash.h"
 #include "opal.h"
 #include "opal_esp.h"
-#include "host_api.h"
 
 static char g_name[OPAL_NAME_LEN];
 
-const char *api_name(void)
+const char *hci_node_name(void)
 {
     return g_name;
 }
@@ -68,9 +71,8 @@ static const char *EV[] = {"NEW", "UPDATED", "AWAY", "BACK", "LOST"};
 static void on_nbr(void *ctx, const opal_nbr_info_t *n, opal_nbr_event_t ev)
 {
     (void)ctx;
-    api_note_nbr(n, ev);
-    if (api_active()) {
-        api_ev_nbr(n, ev);
+    if (hci_attached()) {
+        hci_nbr_ind(n, (uint8_t)ev);
         return;
     }
     char a[18];
@@ -81,19 +83,19 @@ static void on_nbr(void *ctx, const opal_nbr_info_t *n, opal_nbr_event_t ev)
     printf("\n");
 }
 
-static void on_rx(void *ctx, const opal_addr_t *src, const uint8_t *d, size_t len, int8_t rssi)
+static void on_rx(void *ctx, const opal_addr_t *src, uint16_t proto, const uint8_t *d, size_t len, int8_t rssi)
 {
     (void)ctx;
     g_rx_n++;
     g_rx_bytes += len;
-    if (g_quiet) return;
-    if (api_active()) {
-        api_ev_rx(src, d, len, rssi);
+    if (hci_attached()) {
+        hci_unitdata_ind(src, rssi, proto, d, len);
         return;
     }
+    if (g_quiet) return;
     char a[18];
     addr_s(src, a);
-    printf("[rx] t=%lldus %s (%d dBm, %u B): ", now_us(), a, rssi, (unsigned)len);
+    printf("[rx] t=%lldus %s proto %04x (%d dBm, %u B): ", now_us(), a, proto, rssi, (unsigned)len);
     print_bytes(d, len);
     printf("\n");
 }
@@ -105,51 +107,52 @@ static void on_confirm(void *ctx, uint32_t h, bool ok)
         g_ack_ok++;
     else
         g_ack_fail++;
+    if (hci_confirm(h, ok) || hci_attached()) return;
     if (g_quiet) return;
-    if (api_active()) {
-        api_ev_ack(h, ok);
-        return;
-    }
     printf("[ack] t=%lldus #%" PRIu32 " %s\n", now_us(), h, ok ? "delivered" : "NOT acknowledged");
 }
 
-static void on_group(void *ctx, const opal_addr_t *src, bool pub, const uint8_t *d, size_t len, int8_t rssi)
+static void on_group(void *ctx, const opal_addr_t *src, bool pub, uint16_t proto, const uint8_t *d, size_t len,
+                     int8_t rssi)
 {
     (void)ctx;
     g_rx_n++;
     g_rx_bytes += len;
-    if (g_quiet) return;
-    if (api_active()) {
-        api_ev_group(src, pub, d, len, rssi);
+    if (hci_attached()) {
+        hci_group_ind(src, rssi, pub, proto, d, len);
         return;
     }
+    if (g_quiet) return;
     char a[18];
     addr_s(src, a);
-    printf("[group] t=%lldus %s %s (%d dBm): ", now_us(), pub ? "public" : "keyed", a, rssi);
+    printf("[group] t=%lldus %s %s proto %04x (%d dBm): ", now_us(), pub ? "public" : "keyed", a, proto, rssi);
     print_bytes(d, len);
     printf("\n");
 }
 
-static void on_attr(void *ctx, const opal_addr_t *src, const opal_attr_t *at)
+static void on_svc(void *ctx, const opal_addr_t *src, const opal_svc_t *sv, int n)
 {
     (void)ctx;
-    api_note_attr(src, at);
-    if (api_active()) {
-        api_ev_attr(src, at);
+    if (hci_attached()) {
+        hci_svc_ind(src, sv, n);
         return;
     }
+    if (!n) return;
     char a[18];
     addr_s(src, a);
-    printf("[attr] t=%lldus %s type %u: ", now_us(), a, at->type);
-    print_bytes(at->value, at->len);
+    printf("[svc] t=%lldus %s advertises %d service(s):", now_us(), a, n);
+    for (int i = 0; i < n; i++) {
+        printf(" %08" PRIx32 "=", sv[i].id);
+        print_bytes(sv[i].data, sv[i].len);
+    }
     printf("\n");
 }
 
 static void on_chan(void *ctx, opal_chan_state_t st, uint8_t ch, const opal_addr_t *peer, uint32_t lease)
 {
     (void)ctx;
-    if (api_active()) {
-        api_ev_chan(st, ch, peer, lease);
+    if (hci_attached()) {
+        hci_chan_ind(st, ch, peer, lease);
         return;
     }
     char a[18] = "-";
@@ -164,8 +167,8 @@ static void on_chan(void *ctx, opal_chan_state_t st, uint8_t ch, const opal_addr
 static void on_contact(void *ctx, int idx, const char *name, const opal_addr_t *from)
 {
     (void)ctx;
-    if (api_active()) {
-        api_ev_contact(idx, name, from);
+    if (hci_attached()) {
+        hci_contact_ind(idx, name, from);
         return;
     }
     char a[18];
@@ -247,11 +250,11 @@ static int cmd_nbrs(int argc, char **argv)
     opal_t *o = opal_esp_lock();
     int n = opal_neighbours(o, t, OPAL_MAX_NEIGHBOURS);
     opal_esp_unlock();
-    printf("%-4s %-17s %5s %8s %5s  %s\n", "slot", "address", "rssi", "heard", "attrv", "notes");
+    printf("%-4s %-17s %5s %8s %5s  %s\n", "slot", "address", "rssi", "heard", "svcv", "notes");
     for (int i = 0; i < n; i++) {
         char a[18];
         addr_s(&t[i].addr, a);
-        printf("#%-3d %-17s %5d %6" PRIu32 "ms %5u ", t[i].slot, a, t[i].rssi, t[i].age_ms, t[i].attr_version);
+        printf("#%-3d %-17s %5d %6" PRIu32 "ms %5u ", t[i].slot, a, t[i].rssi, t[i].age_ms, t[i].svc_version);
         if (t[i].contact_name) printf(" contact '%s'", t[i].contact_name);
         if (t[i].away) printf(" away on ch %u (%" PRIu32 " ms left)", t[i].away_channel, t[i].away_remaining_ms);
         printf("\n");
@@ -275,7 +278,7 @@ static int cmd_send(int argc, char **argv)
     int r = parse_dst(o, argv[1], &a);
     if (r == OPAL_OK) {
         t = now_us();
-        r = opal_send(o, &a, (uint8_t *)text, len, &h);
+        r = opal_send(o, &a, OPAL_PROTO_LOCAL1, (uint8_t *)text, len, &h);
     }
     opal_esp_unlock();
     if (r == OPAL_OK) printf("queued t=%lldus #%" PRIu32 "\n", t, h);
@@ -287,7 +290,7 @@ static int cmd_bcast(int argc, char **argv)
     char text[OPAL_MAX_PAYLOAD];
     size_t len = join(argc, argv, 1, text, sizeof text);
     opal_t *o = opal_esp_lock();
-    int r = opal_group_send(o, true, (uint8_t *)text, len);
+    int r = opal_group_send(o, true, OPAL_PROTO_LOCAL1, (uint8_t *)text, len);
     opal_esp_unlock();
     return result(r);
 }
@@ -322,22 +325,38 @@ static int cmd_gsend(int argc, char **argv)
     char text[OPAL_MAX_PAYLOAD];
     size_t len = join(argc, argv, 1, text, sizeof text);
     opal_t *o = opal_esp_lock();
-    int r = opal_group_send(o, false, (uint8_t *)text, len);
+    int r = opal_group_send(o, false, OPAL_PROTO_LOCAL1, (uint8_t *)text, len);
     opal_esp_unlock();
     return result(r);
 }
 
-static int cmd_attr(int argc, char **argv)
+/* service identifier: the first 4 bytes of SHA-256(name), big-endian (docs/architecture.md) */
+static uint32_t svc_id(const char *name)
 {
-    if (argc < 2) {
-        printf("usage: attr <type 0-255> [value]   (no value removes it)\n");
+    uint8_t h[32];
+    size_t hl;
+    psa_hash_compute(PSA_ALG_SHA_256, (const uint8_t *)name, strlen(name), h, sizeof h, &hl);
+    return (uint32_t)h[0] << 24 | h[1] << 16 | h[2] << 8 | h[3];
+}
+
+static int cmd_svc(int argc, char **argv)
+{
+    if (argc < 3 || (strcmp(argv[1], "add") && strcmp(argv[1], "del"))) {
+        printf("usage: svc add <name> [data] | svc del <name>   (service advertised in the beacons)\n");
         return 1;
     }
-    char text[OPAL_ATTR_MAX_LEN + 1];
-    size_t len = join(argc, argv, 2, text, sizeof text);
+    uint32_t id = svc_id(argv[2]);
     opal_t *o = opal_esp_lock();
-    int r = opal_attr_publish(o, (uint8_t)atoi(argv[1]), (uint8_t *)text, len);
+    int r;
+    if (!strcmp(argv[1], "add")) {
+        char text[OPAL_SVC_MAX_LEN + 1];
+        size_t len = join(argc, argv, 3, text, sizeof text);
+        r = opal_svc_register(o, id, (uint8_t *)text, len);
+    } else {
+        r = opal_svc_withdraw(o, id);
+    }
     opal_esp_unlock();
+    if (r == OPAL_OK) printf("service '%s' = %08" PRIx32 "\n", argv[2], id);
     return result(r);
 }
 
@@ -486,7 +505,7 @@ static int cmd_flood(int argc, char **argv)
     int sent = 0, errs = 0;
     while (sent < count) {
         o = opal_esp_lock();
-        r = opal_send(o, &a, payload, size, NULL);
+        r = opal_send(o, &a, OPAL_PROTO_LOCAL1, payload, size, NULL);
         opal_esp_unlock();
         if (r == OPAL_OK)
             sent++;
@@ -544,15 +563,17 @@ static int cmd_restart(int argc, char **argv)
 }
 
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
-/* Console over USB-Serial-JTAG without linenoise. linenoise reads and echoes one character at a time,
- * about 77 us each: a 1200-byte `j send` (2400 hex characters) took 185 ms before OPAL saw it. This task
- * reads in blocks. Machine lines (`j ...`) are not echoed and get no prompt; typed lines keep echo,
- * backspace and the `opal>` prompt. */
-#define CON_LINE 3200
+/* The USB port carries two things: a text console for humans (echo, backspace, the `opal>` prompt), and
+ * HCI packets for host software, framed as 0x00 COBS(packet) 0x00 (docs/hci.md). Text never contains
+ * 0x00, so a zero between two text lines starts a packet. Reading in blocks, not with linenoise, keeps a
+ * 1440-byte packet from costing ~100 ms of per-character handling. */
+#define CON_LINE 256
 
 static void con_out(const char *s, size_t n)
 {
+    out_lock();
     fwrite(s, 1, n, stdout);
+    out_unlock();
 }
 
 static void console_task(void *arg)
@@ -560,37 +581,53 @@ static void console_task(void *arg)
     (void)arg;
     static char line[CON_LINE];
     static uint8_t buf[512];
-    size_t len = 0;
-    bool machine = false, held_j = false, overflow = false;
+    static uint8_t fr[HCI_MAX_PACKET + HCI_MAX_PACKET / 254 + 4], dec[HCI_MAX_PACKET];
+    size_t len = 0, fl = 0;
+    bool overflow = false, pkt = false;
     con_out("opal> ", 6);
     fflush(stdout);
     for (;;) {
         int n = usb_serial_jtag_read_bytes(buf, sizeof buf, portMAX_DELAY);
         for (int i = 0; i < n; i++) {
             char c = (char)buf[i];
+            if (pkt) {
+                if (c) {
+                    if (fl < sizeof fr) fr[fl++] = (uint8_t)c;
+                    continue;
+                }
+                if (fl) { /* an empty packet is a no-op: stay in packet mode, it may be a resync */
+                    size_t m = fl < sizeof fr ? hci_cobs_dec(fr, fl, dec, sizeof dec) : 0;
+                    if (m) hci_input(dec, m);
+                    pkt = false;
+                }
+                fl = 0;
+                continue;
+            }
+            if (!c) { /* always a packet: a half-typed line is dropped, so the host can always resync */
+                len = 0;
+                overflow = false;
+                pkt = true;
+                fl = 0;
+                continue;
+            }
             if (c == '\r' || c == '\n') {
-                if (held_j) con_out("j", 1);
-                if (!machine && (len || held_j)) con_out("\n", 1);
+                if (len) con_out("\n", 1);
                 if (len && !overflow) {
                     line[len] = 0;
                     int ret = 0;
                     esp_err_t e = esp_console_run(line, &ret);
                     if (e == ESP_ERR_NOT_FOUND) printf("unknown command; type help\n");
-                    else if (e == ESP_ERR_INVALID_ARG) { /* empty */ }
                 } else if (overflow) {
                     printf("line too long (max %d)\n", CON_LINE - 1);
                 }
-                if (!machine && (len || c == '\r')) con_out("opal> ", 6);
+                if (len || c == '\r') con_out("opal> ", 6);
                 len = 0;
-                machine = held_j = overflow = false;
+                overflow = false;
                 fflush(stdout);
                 continue;
             }
-            if (c == 0x08 || c == 0x7f) { /* backspace, typed lines only */
-                if (held_j) {
-                    held_j = false;
-                    len = 0;
-                } else if (len && !machine) {
+            if (c == 0x08 || c == 0x7f) {
+                if (len) {
                     len--;
                     con_out("\b \b", 3);
                 }
@@ -602,22 +639,10 @@ static void console_task(void *arg)
                 continue;
             }
             line[len++] = c;
-            if (machine) continue;
-            if (len == 1 && c == 'j') {
-                held_j = true; /* wait for the next character to tell `j <id>` from a typed word */
-                continue;
-            }
-            if (held_j) {
-                held_j = false;
-                if (c == ' ') {
-                    machine = true;
-                    continue;
-                }
-                con_out("j", 1);
-            }
             con_out(&c, 1);
         }
-        if (!machine) fflush(stdout);
+        hci_flow_flush();
+        fflush(stdout);
     }
 }
 #endif
@@ -628,8 +653,35 @@ static void reg(const char *name, const char *help, esp_console_cmd_func_t fn)
     ESP_ERROR_CHECK(esp_console_cmd_register(&c));
 }
 
+/* Rollback: a new image stays "pending verify" until it proves it works. The first host request proves
+ * the USB console; two minutes of uptime with OPAL running cover a node used without a host. */
+static void mark_valid(void)
+{
+    static bool done;
+    if (done) return;
+    done = true;
+    esp_ota_img_states_t st;
+    const esp_partition_t *p = esp_ota_get_running_partition();
+    if (p && esp_ota_get_state_partition(p, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
+        esp_ota_mark_app_valid_cancel_rollback();
+        ESP_LOGI("opal", "new firmware marked valid");
+    }
+}
+
+void hci_on_command(void)
+{
+    mark_valid();
+}
+
+static void valid_timer(void *arg)
+{
+    (void)arg;
+    mark_valid();
+}
+
 void app_main(void)
 {
+    hci_init();
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         ESP_ERROR_CHECK(nvs_flash_erase());
@@ -639,6 +691,13 @@ void app_main(void)
 
     opal_config_t cfg;
     opal_default_config(&cfg);
+    settings_load(); /* runtime settings saved over the HCI (CONFIG.SET), else the build defaults */
+    cfg.social_channel = (uint8_t)settings_get(SET_SOCIAL_CHANNEL);
+    cfg.imin_ms = settings_get(SET_IMIN_MS);
+    cfg.imax_ms = settings_get(SET_IMAX_MS);
+    cfg.k = (uint8_t)settings_get(SET_TRICKLE_K);
+    cfg.delta = (uint8_t)settings_get(SET_TRICKLE_DELTA);
+    cfg.epoch_s = settings_get(SET_EPOCH_S);
     /* name given to contacts: saved with `name`, else derived from the factory MAC */
     nvs_handle_t h;
     size_t n = sizeof cfg.name;
@@ -649,20 +708,20 @@ void app_main(void)
     }
     cfg.name[OPAL_NAME_LEN - 1] = 0;
     memcpy(g_name, cfg.name, sizeof g_name);
-    static const opal_callbacks_t cb = {NULL, on_nbr, on_rx, on_confirm, on_group, on_attr, on_chan, on_contact};
+    static const opal_callbacks_t cb = {NULL, on_nbr, on_rx, on_confirm, on_group, on_svc, on_chan, on_contact};
     ESP_ERROR_CHECK(opal_esp_start(&cfg, &cb));
+    settings_apply_all(); /* transmit power and PHY rate */
     printf("name '%s'\n", cfg.name);
 
     esp_console_repl_t *repl = NULL;
     esp_console_repl_config_t rc = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
     rc.prompt = "opal>";
     rc.task_stack_size = 8192;
-    rc.max_cmdline_length = 3072; /* `j send` carries up to 1440 bytes in hex */
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
     (void)repl;
     (void)rc;
-    /* 4 KB buffers: with the default 256 B the receive interrupt drops most of a long `j send` line */
-    usb_serial_jtag_driver_config_t ujc = {.rx_buffer_size = 4096, .tx_buffer_size = 4096};
+    /* the receive buffer holds HCI_DATA_CREDITS full data packets: the driver drops bytes when it is full */
+    usb_serial_jtag_driver_config_t ujc = {.rx_buffer_size = 16384, .tx_buffer_size = 4096};
     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&ujc));
     usb_serial_jtag_vfs_use_driver();
     esp_console_config_t cc = ESP_CONSOLE_CONFIG_DEFAULT();
@@ -683,7 +742,7 @@ void app_main(void)
     reg("bcast", "bcast <text>: public group frame to every neighbour", cmd_bcast);
     reg("gkey", "gkey <32 hex>|off: set the group key", cmd_gkey);
     reg("gsend", "gsend <text>: group frame under the group key", cmd_gsend);
-    reg("attr", "attr <type> [value]: publish an attribute in the beacons", cmd_attr);
+    reg("svc", "svc add <name> [data] | svc del <name>: advertise a service in the beacons", cmd_svc);
     reg("rdv", "rdv <slot|addr> [channel] [lease_s]: move a peer and this node to another channel", cmd_rdv);
     reg("rdvend", "End the current rendezvous", cmd_rdvend);
     reg("time", "time <unix s>: set the clock (privacy epochs)", cmd_time);
@@ -700,7 +759,9 @@ void app_main(void)
     reg("rxcount", "rxcount [reset]: frames and bytes received", cmd_rxcount);
 #endif
     reg("restart", "Reboot", cmd_restart);
-    reg("j", "j <id> <op> [args]: machine interface with JSON replies (host_api.c)", api_cmd);
+    const esp_timer_create_args_t vt = {.callback = valid_timer, .name = "ota_valid"};
+    esp_timer_handle_t vth;
+    if (esp_timer_create(&vt, &vth) == ESP_OK) esp_timer_start_once(vth, 120ULL * 1000 * 1000);
     cmd_info(0, NULL);
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
     fflush(stdout);

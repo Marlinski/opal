@@ -1,6 +1,6 @@
 /*
  * OPAL protocol core: discovery (Trickle), zero-handshake links, unicast,
- * group data, attributes, pairwise channel rendezvous and the privacy
+ * group data, service advertisement, pairwise channel rendezvous and the privacy
  * extension. See docs/whitepaper.html for the design and docs/frames.md for
  * the wire format.
  */
@@ -26,11 +26,11 @@
 
 #define F_PRIVACY 0x01
 
-#define BEACON_FIXED (HDR_LEN + 32 + 4 + 2 + 1) /* + pub, seq, attr version, home channel */
+#define BEACON_FIXED (HDR_LEN + 32 + 4 + 2 + 1) /* + pub, seq, services version, home channel */
 #define DATA_HDR (HDR_LEN + 4 + 4)              /* + link id, seq */
 #define GROUP_HDR (HDR_LEN + 4 + 4)             /* + group id, seq */
 
-#define TLV_ATTR 1  /* [type][value...] */
+#define TLV_SVC 1   /* [service id, 4][data...] */
 #define TLV_AWAY 2  /* [channel][remaining ms, 4] */
 #define TLV_RECOG 3 /* [tag, 8] */
 #define TLV_EPOCH 4 /* [epoch, 4] */
@@ -61,7 +61,8 @@ typedef struct {
     uint8_t prio;
     int8_t rssi;
     uint32_t last_heard;
-    uint16_t attr_ver;
+    uint16_t svc_ver;
+    bool svc_replay; /* deliver its services again at its next beacon (a host subscribed late) */
     uint32_t rx_hi;
     uint64_t rx_win;
     bool rx_init;
@@ -117,9 +118,9 @@ struct opal {
     uint32_t quiet_until;
     uint32_t last_tx; /* any frame of ours: presence for our neighbours */
 
-    opal_attr_t attrs[OPAL_MAX_ATTRS];
-    int nattrs;
-    uint16_t attr_ver;
+    opal_svc_t svcs[OPAL_MAX_SERVICES];
+    int nsvcs;
+    uint16_t svc_ver;
 
     bool gkey_set;
     uint8_t gkey[16], gid[4];
@@ -414,7 +415,7 @@ static void fill_info(opal_t *o, nbr_t *n, opal_nbr_info_t *i)
     memcpy(i->pub, n->pub, 32);
     i->rssi = n->rssi;
     i->age_ms = now - n->last_heard;
-    i->attr_version = n->attr_ver;
+    i->svc_version = n->svc_ver;
     i->away = n->away;
     i->away_channel = n->away_ch;
     i->away_remaining_ms = n->away && !reached(now, n->away_until) ? n->away_until - now : 0;
@@ -527,8 +528,8 @@ static int send_beacon(opal_t *o, uint8_t away_ch, uint32_t away_ms, uint32_t *t
     n += 32;
     put32(p + n, next_seq(o));
     n += 4;
-    p[n++] = o->attr_ver >> 8;
-    p[n++] = o->attr_ver & 0xff;
+    p[n++] = o->svc_ver >> 8;
+    p[n++] = o->svc_ver & 0xff;
     p[n++] = o->cfg.social_channel;
     if (o->priv_on) {
         p[n++] = TLV_EPOCH;
@@ -555,20 +556,22 @@ static int send_beacon(opal_t *o, uint8_t away_ch, uint32_t away_ms, uint32_t *t
             if (o->nbr[i].used) seen_add(p + n, o->nbr[i].addr.b);
         n += 16;
     }
-    for (int i = 0; i < o->nattrs; i++) {
-        p[n++] = TLV_ATTR;
-        p[n++] = 1 + o->attrs[i].len;
-        p[n++] = o->attrs[i].type;
-        memcpy(p + n, o->attrs[i].value, o->attrs[i].len);
-        n += o->attrs[i].len;
+    for (int i = 0; i < o->nsvcs; i++) {
+        p[n++] = TLV_SVC;
+        p[n++] = 4 + o->svcs[i].len;
+        put32(p + n, o->svcs[i].id);
+        n += 4;
+        memcpy(p + n, o->svcs[i].data, o->svcs[i].len);
+        n += o->svcs[i].len;
     }
     o->reply_pending = false;
     o->st.tx_beacon++;
     return send_frame(o, BCAST, p, n, K_BEACON, tag);
 }
 
-static int send_data(opal_t *o, nbr_t *nb, uint8_t inner, const uint8_t *data, size_t len, uint8_t kind,
-                     uint32_t *tag)
+/* Plaintext of a DATA frame: [inner type] then, for user data, [protocol identifier, 2] [data]. */
+static int send_data(opal_t *o, nbr_t *nb, uint8_t inner, uint16_t proto, const uint8_t *data, size_t len,
+                     uint8_t kind, uint32_t *tag)
 {
     if (!link_ready(o, nb)) return OPAL_ERR_CRYPTO;
     if (len > OPAL_MAX_PAYLOAD) return OPAL_ERR_ARG;
@@ -577,14 +580,20 @@ static int send_data(opal_t *o, nbr_t *nb, uint8_t inner, const uint8_t *data, s
     memcpy(f + HDR_LEN, nb->lid, 4);
     uint32_t seq = next_seq(o);
     put32(f + HDR_LEN + 4, seq);
+    size_t h = 1;
     o->pt[0] = inner;
-    if (len) memcpy(o->pt + 1, data, len);
+    if (inner == IN_USER) {
+        o->pt[1] = proto >> 8;
+        o->pt[2] = proto & 0xff;
+        h = 3;
+    }
+    if (len) memcpy(o->pt + h, data, len);
     uint8_t nonce[13] = {0};
     put32(nonce, seq);
     nonce[4] = nb->my_dir;
-    if (oc_ccm_encrypt(nb->key, nonce, f, DATA_HDR, o->pt, len + 1, f + DATA_HDR)) return OPAL_ERR_CRYPTO;
+    if (oc_ccm_encrypt(nb->key, nonce, f, DATA_HDR, o->pt, len + h, f + DATA_HDR)) return OPAL_ERR_CRYPTO;
     o->st.tx_data++;
-    return send_frame(o, nb->addr.b, f, DATA_HDR + len + 1 + TAG_LEN, kind, tag);
+    return send_frame(o, nb->addr.b, f, DATA_HDR + len + h + TAG_LEN, kind, tag);
 }
 
 /* ---- identity --------------------------------------------------------------- */
@@ -727,7 +736,7 @@ static void accept_rdv(opal_t *o, nbr_t *n, uint8_t ch, uint32_t lease)
     send_beacon(o, ch, lease, NULL); /* tell the others where we go */
     m[0] = ch;
     put32(m + 1, lease);
-    if (send_data(o, n, IN_RDV_ACK, m, 5, K_CTRL, &tag) != OPAL_OK) {
+    if (send_data(o, n, IN_RDV_ACK, 0, m, 5, K_CTRL, &tag) != OPAL_OK) {
         rdv_abort(o);
         return;
     }
@@ -767,8 +776,8 @@ static void rx_beacon(opal_t *o, const uint8_t *src, const uint8_t *f, size_t le
     }
     uint16_t aver = (uint16_t)(f[HDR_LEN + 36] << 8 | f[HDR_LEN + 37]);
     const uint8_t *away = NULL, *recog = NULL, *epoch = NULL, *seen = NULL;
-    opal_attr_t attrs[OPAL_MAX_ATTRS];
-    int nattr = 0;
+    opal_svc_t svcs[OPAL_MAX_SERVICES];
+    int nsvc = 0;
     for (size_t i = BEACON_FIXED; i + 2 <= len;) {
         uint8_t t = f[i], l = f[i + 1];
         if (i + 2 + l > len) {
@@ -780,11 +789,11 @@ static void rx_beacon(opal_t *o, const uint8_t *src, const uint8_t *f, size_t le
         if (t == TLV_RECOG && l == 8) recog = v;
         if (t == TLV_EPOCH && l == 4) epoch = v;
         if (t == TLV_SEEN && l == 16) seen = v;
-        if (t == TLV_ATTR && l >= 1 && l - 1 <= OPAL_ATTR_MAX_LEN && nattr < OPAL_MAX_ATTRS) {
-            attrs[nattr].type = v[0];
-            attrs[nattr].len = l - 1;
-            memcpy(attrs[nattr].value, v + 1, l - 1);
-            nattr++;
+        if (t == TLV_SVC && l >= 4 && l - 4 <= OPAL_SVC_MAX_LEN && nsvc < OPAL_MAX_SERVICES) {
+            svcs[nsvc].id = get32(v);
+            svcs[nsvc].len = l - 4;
+            memcpy(svcs[nsvc].data, v + 4, l - 4);
+            nsvc++;
         }
         i += 2 + l;
     }
@@ -801,7 +810,7 @@ static void rx_beacon(opal_t *o, const uint8_t *src, const uint8_t *f, size_t le
         n->addr = a;
         memcpy(n->pub, pub, 32);
         n->contact = -1;
-        n->attr_ver = aver;
+        n->svc_ver = aver;
         link_invalidate(n);
         if (recog && epoch) {
             uint8_t tag[8];
@@ -831,22 +840,25 @@ static void rx_beacon(opal_t *o, const uint8_t *src, const uint8_t *f, size_t le
 
     if (is_new) {
         emit_nbr(o, n, OPAL_NBR_NEW);
-        for (int i = 0; i < nattr; i++)
-            if (o->cb.attr_rx) o->cb.attr_rx(o->cb.ctx, &n->addr, &attrs[i]);
+        if (o->cb.services) o->cb.services(o->cb.ctx, &n->addr, svcs, nsvc);
         nbr_change(o);
         /* answer a newcomer at once, after a short random delay */
         if (!o->reply_pending) {
             o->reply_pending = true;
             o->reply_at = now + rnd_range(o, 2, 20);
         }
-    } else if (aver != n->attr_ver) {
-        n->attr_ver = aver;
+    } else if (aver != n->svc_ver) {
+        n->svc_ver = aver;
+        n->svc_replay = false;
         emit_nbr(o, n, OPAL_NBR_UPDATED);
-        for (int i = 0; i < nattr; i++)
-            if (o->cb.attr_rx) o->cb.attr_rx(o->cb.ctx, &n->addr, &attrs[i]);
+        if (o->cb.services) o->cb.services(o->cb.ctx, &n->addr, svcs, nsvc);
         tr_reset(&o->tr, now, rnd32(o)); /* inconsistency */
-    } else if (!missing_me) {
-        o->tr.c++; /* consistent */
+    } else {
+        if (n->svc_replay) { /* unchanged: a replay for the host, not news for Trickle */
+            n->svc_replay = false;
+            if (o->cb.services) o->cb.services(o->cb.ctx, &n->addr, svcs, nsvc);
+        }
+        if (!missing_me) o->tr.c++; /* consistent */
     }
 
     if (away) {
@@ -868,7 +880,12 @@ static void rx_inner(opal_t *o, nbr_t *n, const uint8_t *pt, size_t len, int8_t 
     int idx = (int)(n - o->nbr);
     switch (inner) {
     case IN_USER:
-        if (o->cb.unicast_rx) o->cb.unicast_rx(o->cb.ctx, &n->addr, d, dl, rssi);
+        if (dl < 2) {
+            o->st.rx_bad++;
+            break;
+        }
+        if (o->cb.unicast_rx)
+            o->cb.unicast_rx(o->cb.ctx, &n->addr, (uint16_t)(d[0] << 8 | d[1]), d + 2, dl - 2, rssi);
         break;
     case IN_RDV_REQ:
         if (dl < 5) break;
@@ -879,7 +896,7 @@ static void rx_inner(opal_t *o, nbr_t *n, const uint8_t *pt, size_t len, int8_t 
             o->rdv_state = RDV_IDLE;
         }
         if (!OPAL_FEATURE_RENDEZVOUS || o->rdv_state != RDV_IDLE || d[0] < 1 || d[0] > 13) {
-            send_data(o, n, IN_RDV_NAK, NULL, 0, K_CTRL, NULL);
+            send_data(o, n, IN_RDV_NAK, 0, NULL, 0, K_CTRL, NULL);
             break;
         }
         accept_rdv(o, n, d[0], get32(d + 1));
@@ -959,7 +976,7 @@ static void rx_data(opal_t *o, const uint8_t *src, const uint8_t *f, size_t len,
 
 static void rx_group(opal_t *o, const uint8_t *src, const uint8_t *f, size_t len, int8_t rssi)
 {
-    if (len < GROUP_HDR) {
+    if (len < GROUP_HDR + 2) {
         o->st.rx_bad++;
         return;
     }
@@ -969,10 +986,12 @@ static void rx_group(opal_t *o, const uint8_t *src, const uint8_t *f, size_t len
     nbr_t *n = find_nbr(o, src);
     if (memcmp(f + HDR_LEN, pub_gid, 4) == 0) {
         o->st.rx_group++;
-        if (o->cb.group_rx) o->cb.group_rx(o->cb.ctx, &a, true, f + GROUP_HDR, len - GROUP_HDR, rssi);
+        const uint8_t *p = f + GROUP_HDR;
+        if (o->cb.group_rx)
+            o->cb.group_rx(o->cb.ctx, &a, true, (uint16_t)(p[0] << 8 | p[1]), p + 2, len - GROUP_HDR - 2, rssi);
         return;
     }
-    if (!o->gkey_set || memcmp(f + HDR_LEN, o->gid, 4) != 0 || len < GROUP_HDR + TAG_LEN) return;
+    if (!o->gkey_set || memcmp(f + HDR_LEN, o->gid, 4) != 0 || len < GROUP_HDR + 2 + TAG_LEN) return;
     uint32_t seq = get32(f + HDR_LEN + 4);
     if (n && !replay_check(n, seq)) {
         o->st.rx_replay++;
@@ -988,7 +1007,9 @@ static void rx_group(opal_t *o, const uint8_t *src, const uint8_t *f, size_t len
     }
     if (n) replay_update(n, seq);
     o->st.rx_group++;
-    if (o->cb.group_rx) o->cb.group_rx(o->cb.ctx, &a, false, o->pt, len - GROUP_HDR - TAG_LEN, rssi);
+    if (o->cb.group_rx)
+        o->cb.group_rx(o->cb.ctx, &a, false, (uint16_t)(o->pt[0] << 8 | o->pt[1]), o->pt + 2,
+                       len - GROUP_HDR - TAG_LEN - 2, rssi);
 }
 
 void opal_input(opal_t *o, const uint8_t src[6], const uint8_t *f, size_t len, int8_t rssi)
@@ -1207,12 +1228,12 @@ static int usable_nbr(opal_t *o, const opal_addr_t *dst, nbr_t **out)
     return OPAL_OK;
 }
 
-int opal_send(opal_t *o, const opal_addr_t *dst, const uint8_t *data, size_t len, uint32_t *handle)
+int opal_send(opal_t *o, const opal_addr_t *dst, uint16_t proto, const uint8_t *data, size_t len, uint32_t *handle)
 {
     nbr_t *n;
     int r = usable_nbr(o, dst, &n);
     if (r) return r;
-    return send_data(o, n, IN_USER, data, len, K_USER, handle);
+    return send_data(o, n, IN_USER, proto, data, len, K_USER, handle);
 }
 
 int opal_group_set_key(opal_t *o, const uint8_t key[16])
@@ -1232,7 +1253,8 @@ int opal_group_set_key(opal_t *o, const uint8_t key[16])
     return OPAL_OK;
 }
 
-int opal_group_send(opal_t *o, bool public_scope, const uint8_t *data, size_t len)
+/* Group frame body: [protocol identifier, 2] [data], in clear for public scope, under CCM otherwise. */
+int opal_group_send(opal_t *o, bool public_scope, uint16_t proto, const uint8_t *data, size_t len)
 {
     if (len > OPAL_MAX_PAYLOAD) return OPAL_ERR_ARG;
     if (!public_scope && !o->gkey_set) return OPAL_ERR_STATE;
@@ -1241,46 +1263,72 @@ int opal_group_send(opal_t *o, bool public_scope, const uint8_t *data, size_t le
     uint32_t seq = next_seq(o);
     put32(f + HDR_LEN + 4, seq);
     size_t n;
+    o->pt[0] = proto >> 8;
+    o->pt[1] = proto & 0xff;
+    if (len) memcpy(o->pt + 2, data, len);
     if (public_scope) {
         memset(f + HDR_LEN, 0, 4);
-        memcpy(f + GROUP_HDR, data, len);
-        n = GROUP_HDR + len;
+        memcpy(f + GROUP_HDR, o->pt, len + 2);
+        n = GROUP_HDR + len + 2;
     } else {
         memcpy(f + HDR_LEN, o->gid, 4);
         uint8_t nonce[13] = {0};
         memcpy(nonce, o->addr.b, 6);
         put32(nonce + 6, seq);
         nonce[10] = 'G';
-        if (oc_ccm_encrypt(o->gkey, nonce, f, GROUP_HDR, data, len, f + GROUP_HDR)) return OPAL_ERR_CRYPTO;
-        n = GROUP_HDR + len + TAG_LEN;
+        if (oc_ccm_encrypt(o->gkey, nonce, f, GROUP_HDR, o->pt, len + 2, f + GROUP_HDR)) return OPAL_ERR_CRYPTO;
+        n = GROUP_HDR + len + 2 + TAG_LEN;
     }
     o->st.tx_group++;
     return send_frame(o, BCAST, f, n, K_GROUP, NULL);
 }
 
-int opal_attr_publish(opal_t *o, uint8_t type, const uint8_t *value, size_t len)
+static void svc_changed(opal_t *o);
+
+int opal_svc_register(opal_t *o, uint32_t id, const uint8_t *data, size_t len)
 {
-    if (len > OPAL_ATTR_MAX_LEN) return OPAL_ERR_ARG;
+    if (len > OPAL_SVC_MAX_LEN || (len && !data)) return OPAL_ERR_ARG;
     int i;
-    for (i = 0; i < o->nattrs; i++)
-        if (o->attrs[i].type == type) break;
-    if (len == 0) {
-        if (i == o->nattrs) return OPAL_OK;
-        o->attrs[i] = o->attrs[--o->nattrs];
-    } else {
-        if (i == o->nattrs) {
-            if (o->nattrs == OPAL_MAX_ATTRS) return OPAL_ERR_NOMEM;
-            o->nattrs++;
-        }
-        o->attrs[i].type = type;
-        o->attrs[i].len = (uint8_t)len;
-        memcpy(o->attrs[i].value, value, len);
+    size_t used = 0;
+    for (i = 0; i < o->nsvcs; i++)
+        if (o->svcs[i].id == id) break;
+    for (int k = 0; k < o->nsvcs; k++)
+        if (k != i) used += 2 + 4 + o->svcs[k].len;
+    if (used + 2 + 4 + len > OPAL_SVC_BUDGET) return OPAL_ERR_NOMEM;
+    if (i == o->nsvcs) {
+        if (o->nsvcs == OPAL_MAX_SERVICES) return OPAL_ERR_NOMEM;
+        o->nsvcs++;
     }
-    o->attr_ver++;
+    o->svcs[i].id = id;
+    o->svcs[i].len = (uint8_t)len;
+    if (len) memcpy(o->svcs[i].data, data, len);
+    svc_changed(o);
+    return OPAL_OK;
+}
+
+void opal_svc_replay(opal_t *o)
+{
+    for (int i = 0; i < OPAL_MAX_NEIGHBOURS; i++)
+        if (o->nbr[i].used) o->nbr[i].svc_replay = true;
+}
+
+int opal_svc_withdraw(opal_t *o, uint32_t id)
+{
+    for (int i = 0; i < o->nsvcs; i++)
+        if (o->svcs[i].id == id) {
+            o->svcs[i] = o->svcs[--o->nsvcs];
+            svc_changed(o);
+            return OPAL_OK;
+        }
+    return OPAL_OK;
+}
+
+static void svc_changed(opal_t *o)
+{
+    o->svc_ver++;
     tr_reset(&o->tr, now_ms(o), rnd32(o)); /* our own state changed: an inconsistency */
     o->reply_pending = true;               /* and say it now */
     o->reply_at = now_ms(o);
-    return OPAL_OK;
 }
 
 int opal_rendezvous(opal_t *o, const opal_addr_t *peer, uint8_t channel, uint32_t lease_ms)
@@ -1294,7 +1342,7 @@ int opal_rendezvous(opal_t *o, const opal_addr_t *peer, uint8_t channel, uint32_
     uint8_t m[5];
     m[0] = channel;
     put32(m + 1, lease_ms);
-    r = send_data(o, n, IN_RDV_REQ, m, 5, K_CTRL, NULL);
+    r = send_data(o, n, IN_RDV_REQ, 0, m, 5, K_CTRL, NULL);
     if (r) return r;
     o->rdv_state = RDV_PROPOSED;
     o->rdv_peer = (int)(n - o->nbr);
@@ -1308,7 +1356,7 @@ int opal_rendezvous_end(opal_t *o)
 {
     if (o->rdv_state != RDV_ON) return OPAL_ERR_STATE;
     uint32_t tag;
-    if (send_data(o, &o->nbr[o->rdv_peer], IN_RDV_END, NULL, 0, K_CTRL, &tag) == OPAL_OK) {
+    if (send_data(o, &o->nbr[o->rdv_peer], IN_RDV_END, 0, NULL, 0, K_CTRL, &tag) == OPAL_OK) {
         o->switch_after_tag = tag;
         o->switch_after_set = true;
         o->switch_is_return = true;
@@ -1372,7 +1420,7 @@ int opal_contact_share(opal_t *o, const opal_addr_t *dst)
     uint8_t m[32 + OPAL_NAME_LEN] = {0};
     memcpy(m, o->R, 32);
     memcpy(m + 32, o->cfg.name, strnlen(o->cfg.name, OPAL_NAME_LEN - 1));
-    return send_data(o, n, IN_CONTACT, m, sizeof m, K_CTRL, NULL);
+    return send_data(o, n, IN_CONTACT, 0, m, sizeof m, K_CTRL, NULL);
 }
 
 int opal_contacts(opal_t *o, char names[][OPAL_NAME_LEN], int max)

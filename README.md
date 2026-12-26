@@ -43,34 +43,41 @@ by side.
   jams it (and meets the listen-before-talk rule of ETSI EN 300 328).
 - **Built for ad hoc:** its own L2 (discovery, channel access, reliability; routing and multi-hop stay above) and, later, its own
   L1, instead of Wi-Fi's infrastructure-first design.
-- **Just a network interface for the phone:** the dongle shows up as a USB network adapter (CDC-NCM), so
-  apps use plain IP.
+- **Just a network interface:** plugged into a PC or a phone, the dongle becomes an IP interface whose
+  addresses derive from the node's key, so `ping`, `ssh`, `nc` and any app work across the mesh unchanged.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `docs/whitepaper.html` | The yellow paper: why Wi-Fi is a poor fit for ad hoc, and the OPAL design |
-| `docs/implementation.md` | How v1 is built, the wire format, and measured results |
+| `docs/whitepaper.html` | The yellow paper: why Wi-Fi is a poor fit for ad hoc, the OPAL design and the reasoning behind it |
+| `docs/technical.html` | The technical paper: the implemented stack, layer by layer (services, frames, HCI, opald, IP, settings, OTA) |
+| `docs/architecture.md` | Layering rules, link-layer services and identifiers, in short |
+| `docs/hci.md` | The host–controller interface: every packet, command and setting, byte by byte |
+| `docs/implementation.md` | How v1 was first built, and its first measurements |
 | `components/opal/` | Protocol core in portable C (`src/`), plus the ESP-IDF port (`port/esp/`) |
-| `firmware/opal_node/` | Firmware with a serial console, for ESP32-S3 and ESP32-C6 |
+| `firmware/opal_node/` | Controller firmware for ESP32-S3 and ESP32-C6: binary HCI, settings, OTA, a text console |
 | `tests/host/` | Host simulator (many nodes, channels, loss) and the protocol test suite |
-| `android/` | Android test app: plug a node into the phone, see neighbours, chat, ping, send photos |
-| `tools/opal-tui/` | Terminal client in Rust for nodes on a PC's USB (several at once) |
-| `tools/demo/` | Scripted demo (phone + PC), and the script that stitches the video |
-| `tools/tmux_rec.py` | Records a tmux pane to a video, without filming the desktop |
-| `tools/bench.py` | Drives several boards' consoles at once from a PC |
-| `tools/hw_bench.py`, `tools/bench_report.py` | Hardware benchmark, and the report generator |
-| `bench/YYYY-MM-DD/` | Benchmark runs: raw data, metadata and an HTML report (see `bench/README.md`) |
+| `tools/opald/` | Linux daemon, one per dongle: the `opal-XXXX` IP interface and the HCI control socket |
+| `dist/` | udev rule, systemd unit and installer for opald |
+| `tools/opal-hci/` | Rust HCI library (used by opald and opal-tui) |
+| `tools/opal-tui/` | Terminal messenger over IP, with neighbours and names from the link layer |
+| `tools/opal_hci.py` | HCI from Python: info, neighbours, link test, settings, firmware update |
+| `android/` | Android app: VPN-based IP interface, neighbours, chat, photos, radio settings, firmware update |
+| `tools/demo/`, `tools/tmux_rec.py` | Scripted demo (phone + PC), video stitching, tmux recording |
+| `tools/*_report.py`, `tools/hw_bench.py`, `tools/ip_netns_test.sh` | Benchmarks and their report generators |
+| `bench/YYYY-MM-DD[-label]/` | Benchmark runs: raw data, setup and an HTML report (see `bench/README.md`) |
 
 ## Status
 
 v1 runs on ESP32-S3 and ESP32-C6, on the stock Wi-Fi PHY (frames are ESP-NOW vendor action frames, so the
 Wi-Fi hardware does CSMA/CA and the 802.11 ACK). Implemented: neighbour discovery with Trickle, zero-handshake
-encrypted links (X25519 + AES-CCM), unicast, public and keyed group frames, beacon attributes, pairwise
-channel rendezvous, and the privacy extension (epoch keys, contact recognition). Not yet: clusters with an
-ambassador, opportunistic retransmission, multi-recipient frames, USB CDC-NCM to the phone, custom L1.
-See `docs/implementation.md`.
+encrypted links (X25519 + AES-CCM), unicast, public and keyed group frames, each carrying a 16-bit protocol
+identifier (EtherType), service advertisement in beacons, pairwise channel rendezvous, the privacy extension
+(epoch keys, contact recognition); a binary host–controller interface with flow control, runtime settings
+and firmware update with rollback; IPv6 and IPv4 over OPAL on Linux (opald) and Android (VPN service).
+Not yet: the driver's automatic channel policy, clusters with an ambassador, opportunistic retransmission,
+multi-recipient frames, rate adaptation, custom L1. See `docs/technical.html`.
 
 ## Build, test, flash
 
@@ -115,43 +122,69 @@ The host build takes the feature switches as CMake options:
 `cmake -S tests/host -B tests/host/build -DOPAL_PRIVACY=OFF -DOPAL_RENDEZVOUS=OFF -DOPAL_SEEN_FILTER=OFF`.
 Tests that need a missing feature are skipped.
 
-At the `opal>` prompt: `nbrs`, `send <slot|addr> <text>`, `bcast <text>`, `attr <type> <value>`,
-`rdv <slot> [channel] [lease_s]`, `time <unix>` then `privacy on [epoch_s]`, `share <slot>`, `stats`,
-`selftest`; `help` lists everything.
+The first flash must be over USB (`flash`, not `app-flash`), since it writes the partition table with the two
+update slots; later updates can come from the host (`/update` in opal-tui, the app, or `opal_hci.py ota`).
+A board stuck in the bootloader: hold BOOT while plugging it in, flash with `--before no-reset`, and restart
+it with `--after watchdog-reset`.
 
-## Try it: phone app and PC client
-
-Both talk to a node through the JSON interface of `firmware/opal_node` (`j <id> <op> [args]` on its USB
-console, see `main/host_api.c`).
-
-**Android** (`android/`, Android 8 and later, USB host): build with `./gradlew assembleDebug` (JDK 21) and
-install `app/build/outputs/apk/debug/app-debug.apk`. Plugging a node into the phone's USB-C port opens the app.
-Tabs: neighbours (signal, name, status, ping), chat (group, or encrypted to one neighbour, with photos), log,
-and node (name and status published in beacons, privacy extension, counters). "Share" a picture from another
-app to send it to the neighbour whose chat is open.
-
-**PC** (`tools/opal-tui/`, Rust): `cargo build --release`, then
+Radio and discovery parameters are runtime settings, kept in the board's flash and changed without
+reflashing (the Kconfig values above are only their defaults):
 
 ```sh
-tools/opal-tui/target/release/opal-tui                                         # every S3/C6 on USB
-tools/opal-tui/target/release/opal-tui /dev/ttyACM0=PC-Alice /dev/ttyACM1=PC-Bob   # or chosen ports and names
+python3 tools/opal_hci.py config /dev/ttyACM0                    # list: value, range, default
+python3 tools/opal_hci.py config /dev/ttyACM0 tx_power_dbm 10    # set (applied at once)
+python3 tools/opal_hci.py config /dev/ttyACM0 tx_power_dbm reset # back to the default
 ```
 
-With no argument it opens every Espressif USB-Serial-JTAG port (USB `303a:1001`) and names each node
-`PC-XXXX` after the end of its USB serial number (the chip's MAC address), so a board keeps its name.
+Settings: `tx_power_dbm`, `phy_rate`, `social_channel` (after reboot), `trickle_imin_ms`, `trickle_imax_ms`,
+`trickle_k`, `trickle_delta`, `privacy_epoch_s`. The same from opal-tui (`/set`) and the app (Radio settings).
 
-Tab switches node, Up/Down picks the conversation, Enter sends. Commands: `/ping [n]`, `/file PATH`,
-`/radio off|on` (the node goes silent and deaf, as if out of range), `/share`, `/rdv [channel] [s]`,
-`/privacy on|off [epoch_s]`, `/name X`, `/status X`. Received files go to `~/Downloads/opal/`.
+A text console for humans shares the USB port (host software ignores it). At the `opal>` prompt: `nbrs`,
+`send <slot|addr> <text>`, `bcast <text>`, `svc add <name> [data]`, `rdv <slot> [channel] [lease_s]`,
+`time <unix>` then `privacy on [epoch_s]`, `share <slot>`, `stats`, `selftest`; `help` lists everything.
 
-Conventions of these two clients, on top of OPAL (they are not part of the protocol): beacon attribute 1 is
-the display name and 2 the status; a unicast payload starting with `0x01` is a ping, `0x02` a pong, `0x03` a
-file header (id, size, frame count, MIME type, name) and `0x04` a 1200-byte file chunk; anything else is UTF-8
-text. A file goes chunk after chunk, each one waiting for its 802.11 ACK (stop-and-wait, 3 retries).
+## Try it: IP over OPAL
+
+**Linux.** Install opald once (needs root: builds it, installs the udev rule and the systemd unit):
+
+```sh
+sudo dist/install.sh
+```
+
+From then on each dongle plugged in gets its own `opald@ttyACMx` service and its own interface, named after
+the board's USB serial (`opal-2abc`), with addresses derived from the node's key: `fd4f:5041:4c00::/64`,
+`fe80::/64` and `10.0.0.0/8`. Neighbours appear as host routes, and in `/run/opal/opal-2abc.hosts` with the
+names they advertise:
+
+```sh
+ip -br addr show opal-2abc
+ping -6 fd4f:5041:4c00::…        # or any neighbour's address from the hosts file
+nc -6 -l 9000                     # on one side; nc -6 <addr> 9000 on the other
+```
+
+Without installing: `sudo tools/opald/target/release/opald /dev/ttyACM0` (`--no-ipv4`, `--ifname`,
+`--run-dir`). `tools/ip_netns_test.sh` runs two dongles in two network namespaces on one PC.
+
+**PC client** (`tools/opal-tui/`, Rust): `cargo build --release`, then `opal-tui` (every opald socket in
+`/run/opal`) or `opal-tui --name Alice /run/opal/opal-2abc.sock`. It is a small messenger over IP (UDP 4242
+messages, TCP 4243 files) that takes the neighbour list and names from the link layer through opald's control
+socket. Tab switches dongle, Up/Down picks the conversation, Enter sends. Commands: `/ping [n]`, `/file PATH`,
+`/name X`, `/status X`, `/radio on|off`, `/privacy on|off [epoch_s]`, `/set [NAME [VALUE|default]]`,
+`/update FIRMWARE.bin`. Received files go to `~/Downloads/opal/`.
+
+**Android** (`android/`, Android 8 and later, USB host): build with `./gradlew assembleDebug` (JDK 21; the
+firmware images in `firmware/opal_node/build/` are bundled for updates) and install
+`app/build/outputs/apk/debug/app-debug.apk`. Plugging a node into the phone opens the app; after a one-time
+VPN consent the phone has the same OPAL addresses as a PC, for the OPAL prefixes only (other traffic is
+untouched). Tabs: neighbours, chat (group, or to one neighbour, with photos), log, and node (name and status,
+privacy, radio settings, counters, firmware update).
+
+The app and opal-tui speak the same protocol and interoperate; it is described in the technical paper.
 
 ## Hardware
 
 - **ESP32-S3** (target): native USB OTG for the phone link, raw 802.11 and a known raw I/Q path. A
   WROOM-1U-N8R8 board (antenna connector, PSRAM) is the recommended one.
 - **ESP32-C6:** a full OPAL node. Its USB-Serial-JTAG port also works on a phone (the app talks to it like to
-  the S3); what it lacks is USB OTG, needed later for the CDC-NCM network link to the phone.
+  the S3); what it lacks is USB OTG, which a later native USB network function would need.
+- **Flash:** 4 MB is enough for the two update slots (`partitions.csv`).

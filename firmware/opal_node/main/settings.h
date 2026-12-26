@@ -1,0 +1,35 @@
+/* Runtime settings: tunable over the HCI (CONFIG.GET / CONFIG.SET / CONFIG.RESET), kept in NVS across
+ * reboots. Build options (Kconfig) give the defaults; the features (privacy, rendezvous, seen filter)
+ * remain build options, since they decide which code is compiled in. */
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+
+enum {
+    SET_TX_POWER = 1,  /* dBm, 2..20, live */
+    SET_PHY_RATE,      /* 0 = 1 Mb/s DSSS, 1 = 2 Mb/s DSSS, 2 = 6, 3 = 12, 4 = 24 Mb/s OFDM, live */
+    SET_SOCIAL_CHANNEL,/* 1..13, every node must agree, after a reboot */
+    SET_IMIN_MS,       /* Trickle, live */
+    SET_IMAX_MS,
+    SET_TRICKLE_K,
+    SET_TRICKLE_DELTA,
+    SET_EPOCH_S,       /* privacy epoch, every node must agree, live */
+    SET_COUNT = SET_EPOCH_S
+};
+
+#define SET_F_REBOOT 0x01 /* takes effect after a reboot */
+
+typedef struct {
+    uint8_t id;
+    uint8_t flags;
+    const char *name;
+    int32_t min, max, def;
+} setting_t;
+
+void settings_load(void);                 /* at boot, before the core starts */
+const setting_t *settings_info(int id);   /* NULL if unknown */
+int32_t settings_get(int id);
+/* Stores and applies a value. 0, -1 unknown id, -2 out of range, -3 could not be applied. */
+int settings_set(int id, int32_t v);
+int settings_reset(int id);               /* id 0: all */
+void settings_apply_all(void);            /* after the core has started */

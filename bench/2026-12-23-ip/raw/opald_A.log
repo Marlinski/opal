@@ -1,0 +1,4 @@
+[opalA] on /dev/ttyACM0: esp32c6 rev 2, firmware aeabc3d-dirty, OPAL address ca:a1:c6:20:24:90
+[opalA] addresses fd4f:5041:4c00:0:252d:a8d5:7c41:d416/64, 10.57.222.59/8
+[opalA] HCI socket /tmp/tmp.zUy6ZLe5qi/A/opalA.sock
+[opalA] neighbour e2:33:a8:fb:7f:ef  fd4f:5041:4c00:0:3045:a8b3:73fe:cd3c  10.132.211.162

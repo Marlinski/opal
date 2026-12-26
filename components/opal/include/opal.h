@@ -6,10 +6,13 @@
  *   NDS  neighbour discovery   opal_neighbours(), callbacks.neighbour
  *   UDS  unicast data          opal_send(), callbacks.unicast_rx / unicast_confirm
  *   GDS  group data            opal_group_send(), opal_group_set_key(), callbacks.group_rx
- *   APS  attribute publication opal_attr_publish(), callbacks.attr_rx
+ *   SAS  service advertisement opal_svc_register(), opal_svc_withdraw(), callbacks.services
  *   CRS  channel rendezvous    opal_rendezvous(), opal_rendezvous_end(), callbacks.channel
  * plus the optional privacy extension: opal_set_time(), opal_privacy(),
- * opal_contact_share().
+ * opal_contact_share(). See docs/architecture.md.
+ *
+ * Every data unit carries a 16-bit protocol identifier (an EtherType); the core
+ * never looks inside the data.
  */
 #pragma once
 
@@ -23,13 +26,20 @@
 extern "C" {
 #endif
 
-#define OPAL_VERSION        1
+#define OPAL_VERSION        2 /* 2: protocol identifier in data frames, services in beacons */
 #define OPAL_KEY_LEN        32
 #define OPAL_MAX_FRAME      1470 /* ESP-NOW v2 payload limit */
 #define OPAL_MAX_PAYLOAD    1440 /* user bytes in one unicast or group frame */
 #define OPAL_MAX_NEIGHBOURS 32
-#define OPAL_MAX_ATTRS      8
-#define OPAL_ATTR_MAX_LEN   32
+#define OPAL_MAX_SERVICES   8   /* services advertised by one node */
+#define OPAL_SVC_MAX_LEN    32  /* bytes of data per service */
+#define OPAL_SVC_BUDGET     120 /* bytes all services may add to a beacon (2 + 4 + len each) */
+
+/* Protocol identifiers: EtherTypes, in network byte order on the air. */
+#define OPAL_PROTO_IPV4     0x0800
+#define OPAL_PROTO_IPV6     0x86DD
+#define OPAL_PROTO_LOCAL1   0x88B5 /* IEEE 802 local experimental: the L2 test tools */
+#define OPAL_PROTO_LOCAL2   0x88B6
 #define OPAL_MAX_CONTACTS   16
 #define OPAL_NAME_LEN       16
 
@@ -67,7 +77,7 @@ typedef struct {
     uint8_t pub[OPAL_KEY_LEN];
     int8_t rssi;
     uint32_t age_ms; /* since last heard */
-    uint16_t attr_version;
+    uint16_t svc_version; /* changes when the neighbour's advertised services change */
     bool away;
     uint8_t away_channel;
     uint32_t away_remaining_ms;
@@ -76,10 +86,10 @@ typedef struct {
 } opal_nbr_info_t;
 
 typedef struct {
-    uint8_t type;
+    uint32_t id; /* service identifier: first 4 bytes of SHA-256(service name), big-endian */
     uint8_t len;
-    uint8_t value[OPAL_ATTR_MAX_LEN];
-} opal_attr_t;
+    uint8_t data[OPAL_SVC_MAX_LEN];
+} opal_svc_t;
 
 typedef enum {
     OPAL_CHAN_SOCIAL,     /* on the social channel (also: rendezvous refused or ended) */
@@ -89,11 +99,13 @@ typedef enum {
 typedef struct {
     void *ctx;
     void (*neighbour)(void *ctx, const opal_nbr_info_t *nbr, opal_nbr_event_t ev);
-    void (*unicast_rx)(void *ctx, const opal_addr_t *src, const uint8_t *data, size_t len, int8_t rssi);
+    void (*unicast_rx)(void *ctx, const opal_addr_t *src, uint16_t proto, const uint8_t *data, size_t len,
+                       int8_t rssi);
     void (*unicast_confirm)(void *ctx, uint32_t handle, bool acked);
-    void (*group_rx)(void *ctx, const opal_addr_t *src, bool public_scope, const uint8_t *data, size_t len,
-                     int8_t rssi);
-    void (*attr_rx)(void *ctx, const opal_addr_t *src, const opal_attr_t *attr);
+    void (*group_rx)(void *ctx, const opal_addr_t *src, bool public_scope, uint16_t proto, const uint8_t *data,
+                     size_t len, int8_t rssi);
+    /* the complete set of services a neighbour advertises, when it is first heard and whenever it changes */
+    void (*services)(void *ctx, const opal_addr_t *src, const opal_svc_t *svc, int n);
     void (*channel)(void *ctx, opal_chan_state_t st, uint8_t channel, const opal_addr_t *peer, uint32_t lease_ms);
     void (*contact_added)(void *ctx, int index, const char *name, const opal_addr_t *from);
 } opal_callbacks_t;
@@ -138,14 +150,19 @@ int opal_neighbours(opal_t *o, opal_nbr_info_t *out, int max);
 int opal_neighbour_by_slot(opal_t *o, int slot, opal_addr_t *addr);
 
 /* UDS: encrypted and authenticated; handle is reported in unicast_confirm. */
-int opal_send(opal_t *o, const opal_addr_t *dst, const uint8_t *data, size_t len, uint32_t *handle);
+int opal_send(opal_t *o, const opal_addr_t *dst, uint16_t proto, const uint8_t *data, size_t len, uint32_t *handle);
 
 /* GDS */
 int opal_group_set_key(opal_t *o, const uint8_t key[16]); /* NULL clears */
-int opal_group_send(opal_t *o, bool public_scope, const uint8_t *data, size_t len);
+int opal_group_send(opal_t *o, bool public_scope, uint16_t proto, const uint8_t *data, size_t len);
 
-/* APS: len 0 removes the attribute. */
-int opal_attr_publish(opal_t *o, uint8_t type, const uint8_t *value, size_t len);
+/* SAS: advertise a service in the beacons (replaces its data if already registered). OPAL_ERR_NOMEM when
+ * the beacon budget (OPAL_SVC_BUDGET) or the table is full. */
+int opal_svc_register(opal_t *o, uint32_t id, const uint8_t *data, size_t len);
+int opal_svc_withdraw(opal_t *o, uint32_t id);
+/* The services callback runs again for every current neighbour, each at its next beacon (within
+ * imax): for a host that subscribed after the services were learnt. Not a change for Trickle. */
+void opal_svc_replay(opal_t *o);
 
 /* CRS */
 int opal_rendezvous(opal_t *o, const opal_addr_t *peer, uint8_t channel, uint32_t lease_ms);

@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OPAL in practice: layers, services and interfaces</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+@font-face{font-family:LM;src:url(https://unpkg.com/latex.css@1.11.0/fonts/LM-regular.woff2) format("woff2");font-weight:normal;font-style:normal;font-display:swap}
+@font-face{font-family:LM;src:url(https://unpkg.com/latex.css@1.11.0/fonts/LM-italic.woff2) format("woff2");font-weight:normal;font-style:italic;font-display:swap}
+@font-face{font-family:LM;src:url(https://unpkg.com/latex.css@1.11.0/fonts/LM-bold.woff2) format("woff2");font-weight:bold;font-style:normal;font-display:swap}
+@font-face{font-family:LM;src:url(https://unpkg.com/latex.css@1.11.0/fonts/LM-bold-italic.woff2) format("woff2");font-weight:bold;font-style:italic;font-display:swap}
+:root{color-scheme:light;--paper:#e9f0f6;--desk:#4d5359;--ink:#151b22;--mute:#44566a;--fill:#d3e1ee;--fill2:#bcd0e3;--red:#a8231b;--blue:#1d4a86}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--desk)}
+body{color:var(--ink);font:13.3px/1.27 LM,"Latin Modern Roman","Computer Modern Serif",Georgia,serif;counter-reset:sec fig tab sub;font-kerning:normal}
+#book{width:794px;margin:0 auto;padding:24px 0 40px}
+.page{position:relative;width:794px;height:1123px;margin:0 auto 24px;background:var(--paper);box-shadow:0 2px 14px rgba(0,0,0,.45);padding:74px 60px 70px;display:flex;flex-direction:column;overflow:hidden}
+.hdr{position:absolute;top:36px;left:60px;right:60px;display:flex;justify-content:space-between;font-size:11px;color:var(--mute)}
+.ftr{position:absolute;bottom:34px;left:0;right:0;text-align:center;font-size:12px}
+.top:not(:empty){margin-bottom:14px}
+.top>*+*{margin-top:14px}
+.cols{flex:1;display:flex;gap:22px;min-height:0}
+.col{flex:1;overflow:hidden;min-height:0}
+#src{position:absolute;left:-9999px;top:0;width:326px}
+#loading{color:#eee;text-align:center;padding:40px;font-size:16px}
+p{margin:0;text-align:justify;hyphens:auto}
+p.ind{text-indent:1.4em}
+p.split,.env.split{text-align-last:justify}
+p.cont{text-indent:0}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.tb{text-align:center;padding-top:6px}
+.tb .draft{font-size:11.5px;color:var(--mute);font-style:italic;margin-bottom:16px}
+.tb h1{font-size:28px;line-height:1.12;font-weight:normal;margin:0 0 12px}
+.tb h1 span{display:block;font-size:19px;margin-top:6px}
+.tb .auth{font-size:15px}.tb .date{font-size:13px;margin-top:3px}
+.abs{font-weight:bold;font-size:12.4px;line-height:1.25;text-align:justify;hyphens:auto;margin-bottom:8px}
+.abs i{font-weight:bold}
+.kw{font-weight:bold;font-size:12.4px;margin-bottom:6px}
+h2{font-size:15px;line-height:1.2;margin:14px 0 6px;font-weight:bold;counter-increment:sec;counter-set:sub 0}
+h2::before{content:counter(sec);display:inline-block;min-width:1.5em}
+h2.nn{counter-increment:none}h2.nn::before{content:none}
+h3{font-size:13.6px;margin:10px 0 4px;font-weight:bold;counter-increment:sub}
+h3::before{content:counter(sec) "." counter(sub);display:inline-block;min-width:2.2em}
+.col>:first-child{margin-top:0}
+figure{margin:0 0 6px;counter-increment:fig}
+figcaption{font-size:11.6px;line-height:1.3;margin-top:5px;text-align:justify;hyphens:auto}
+figcaption::before{content:"Figure " counter(fig) ": ";font-weight:bold}
+.hint{color:var(--mute);font-style:italic}
+svg{display:block;width:100%;height:auto;font-family:LM,Georgia,serif;font-size:12px;color:var(--ink)}
+svg text{fill:currentColor}
+svg .ln{stroke:currentColor;fill:none;stroke-width:1}
+svg .th{stroke-width:.6}
+svg .bx{fill:none;stroke:currentColor;stroke-width:1}
+svg .fl{fill:var(--fill)}svg .fl2{fill:var(--fill2)}
+svg .dash{stroke-dasharray:4 3}svg .dot{stroke-dasharray:1.5 2.5}
+svg .r{stroke:var(--red)}svg .rf,svg text.rf{fill:var(--red)}
+svg .bf,svg text.bf{fill:var(--blue)}
+svg .cf{fill:currentColor}svg .bgf{fill:var(--paper)}
+svg .sm{font-size:11px}svg .it{font-style:italic}svg .bd{font-weight:bold}
+svg .tt,.tt{font-family:KaTeX_Typewriter,"Courier New",monospace}
+svg[data-loop]{cursor:pointer}
+svg.paused *{animation-play-state:paused!important}
+.svc{border:.8px solid var(--ink);padding:6px 9px 7px;margin:7px 0;background:var(--fill);font-size:12.6px;text-align:justify;hyphens:auto}
+.svc>b:first-child{font-weight:bold}
+.svc ul{margin:4px 0 0;padding-left:1.1em}
+.svc li{margin:2px 0;text-align:left;hyphens:none}
+.tt{font-size:.9em}
+.env{margin:5px 0;text-align:justify;hyphens:auto}
+.env.cont{margin-top:0}
+.env>b:first-child{font-weight:bold}
+.eq{margin:6px 0}
+.katex{font-size:1.05em}
+.katex-display{margin:0}
+.tw{margin:0 0 6px;counter-increment:tab}
+.col .tw{margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:11.8px;line-height:1.28}
+.col table{font-size:10.6px}.col th,.col td{padding:2px 4px}
+caption{caption-side:top;text-align:left;font-size:11.6px;margin-bottom:5px}
+caption::before{content:"Table " counter(tab) ": ";font-weight:bold}
+thead tr{border-top:1.3px solid var(--ink);border-bottom:.7px solid var(--ink)}
+tbody tr:last-child{border-bottom:1.3px solid var(--ink)}
+th,td{text-align:left;padding:3px 6px;vertical-align:top}
+th{font-weight:bold}
+td.n,th.n{text-align:right;white-space:nowrap}
+ol.steps{margin:4px 0;padding-left:1.5em}ol.steps li{margin:2px 0;text-align:justify;hyphens:auto}
+ol.refs{font-size:11.4px;padding-left:2.2em;margin:4px 0;line-height:1.28}
+ol.refs li{margin:3px 0;text-align:left}
+ol.refs li::marker{content:"[" counter(list-item) "] "}
+@page{size:A4;margin:0}
+@media print{html,body{background:none}#book{padding:0;zoom:1!important}.page{margin:0;box-shadow:none;break-after:page}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<marker id="ahr" viewBox="0 0 8 6" refX="7.5" refY="3" markerWidth="8" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L8,3 L0,6 z" fill="#a8231b"/></marker>
+</defs>
+</svg>
+<div id="book"><p id="loading">Typesetting…</p></div>
+
+<div id="src">
+
+<div class="tb" id="title">
+<div class="draft">Technical paper, companion to the yellow paper. Describes the implementation as of firmware API 2; measured numbers are referenced to the bench reports.</div>
+<h1>OPAL in practice<span>Layers, services and interfaces of the implemented stack</span></h1>
+<div class="auth">Lucien Loiseau</div>
+<div class="date">December 2026</div>
+</div>
+
+<div class="abs"><i>Abstract</i>—The yellow paper explains why OPAL exists and what it should do. This paper describes what the code does: how the stack is layered, which services each layer offers and through which primitives, what goes on the air, how a host talks to the radio, and how ordinary IP applications run over the link without knowing it. The stack is split in two. The <i>controller</i>, a USB dongle built on an ESP32-S3 or ESP32-C6, runs the link layer and everything below it. The <i>host</i>, a PC or a phone, runs the IP adaptation and the applications. Between them, a binary host–controller interface carries the link-layer primitives and nothing else. On Linux, one daemon per dongle turns it into a network interface whose addresses derive from the node's public key; on Android, a VPN service does the same. Applications use plain sockets for data and a separate control socket for link events, the way <span class="tt">nl80211</span> sits next to sockets for Wi-Fi.</div>
+<div class="kw"><i>Index Terms</i>—link layer, host–controller interface, IP adaptation, service advertisement, ESP32, firmware update.</div>
+
+<figure class="wide" id="f-stack">
+<svg viewBox="0 0 680 392" role="img" aria-label="The OPAL stack. On the host: applications over TCP and UDP over IP over the IP-over-OPAL adaptation, and applications directly on the link layer; a control path reaches the link layer through the HCI socket. On the controller: the OPAL link layer with its five services and two internal functions, then the MAC and the PHY. The OPAL HCI over USB separates host and controller.">
+<text x="14" y="22" class="bd">HOST</text><text x="14" y="38" class="sm it">PC: opald</text><text x="14" y="52" class="sm it">phone: VPN</text>
+<rect class="bx dash" x="120" y="10" width="548" height="196"/>
+<g class="bx"><rect x="132" y="22" width="332" height="30" class="fl"/><rect x="132" y="58" width="332" height="26"/><rect x="132" y="90" width="332" height="26"/><rect x="132" y="122" width="332" height="40" class="fl2"/>
+<rect x="476" y="22" width="84" height="140" class="fl"/><rect x="572" y="22" width="84" height="140"/></g>
+<g text-anchor="middle">
+<text x="298" y="42">applications: nc, ssh, opal-tui, the app</text>
+<text x="298" y="76" class="sm">TCP · UDP</text>
+<text x="298" y="108" class="sm">IPv4 · IPv6 (the host's own stack)</text>
+<text x="298" y="139" class="bd">IP-over-OPAL adaptation</text><text x="298" y="154" class="sm it">TUN opal-xxxx · resolution from S1 · spoof check</text>
+<text x="518" y="80" class="sm">apps on L2</text><text x="518" y="94" class="sm it">own proto</text>
+<text x="614" y="74" class="sm">control</text><text x="614" y="88" class="sm">clients</text><text x="614" y="104" class="sm it">events,</text><text x="614" y="118" class="sm it">settings, OTA</text>
+</g>
+<rect class="bx" x="132" y="170" width="524" height="26" class="fl"/>
+<text x="394" y="188" text-anchor="middle" class="sm">HCI multiplexer: one controller, many clients (opald on Linux, OpalStack on Android)</text>
+<line class="ln r" x1="20" y1="216" x2="664" y2="216" style="stroke-width:1.6"/>
+<text x="664" y="232" text-anchor="end" class="sm rf">OPAL HCI · USB CDC-ACM · binary, COBS-framed</text>
+<text x="14" y="252" class="bd">CONTROLLER</text><text x="14" y="268" class="sm it">ESP32-S3 / C6</text><text x="14" y="282" class="sm it">dongle</text>
+<rect class="bx" x="120" y="242" width="548" height="80" style="stroke-width:1.4"/>
+<text x="132" y="258" class="bd">OPAL link layer</text>
+<g class="bx th"><rect x="132" y="266" width="96" height="46" class="fl"/><rect x="234" y="266" width="96" height="46" class="fl"/><rect x="336" y="266" width="96" height="46" class="fl"/><rect x="438" y="266" width="96" height="46" class="fl"/><rect x="540" y="266" width="116" height="46" class="dash"/></g>
+<g text-anchor="middle" class="sm">
+<text x="180" y="284" class="bd">S1 discovery</text><text x="180" y="300">S2 services</text>
+<text x="282" y="284" class="bd">S3 public</text><text x="282" y="300">group data</text>
+<text x="384" y="284" class="bd">S4 keyed</text><text x="384" y="300">group data</text>
+<text x="486" y="284" class="bd">S5 unicast</text><text x="486" y="300">data</text>
+<text x="598" y="284" class="it">internal: channel</text><text x="598" y="300" class="it">coordination, privacy</text>
+</g>
+<rect class="bx" x="120" y="328" width="548" height="26"/>
+<text x="394" y="346" text-anchor="middle" class="sm">MAC: CSMA/CA, ACK and retries · v1: 802.11 DCF through ESP-NOW vendor action frames</text>
+<rect class="bx" x="120" y="360" width="548" height="26"/>
+<text x="394" y="378" text-anchor="middle" class="sm">PHY · v1: 802.11 OFDM 6 Mb/s on 2.4 GHz · later: OPAL's own waveform</text>
+<g class="ln"><line x1="298" y1="162" x2="298" y2="170"/><line x1="518" y1="162" x2="518" y2="170"/><line x1="614" y1="162" x2="614" y2="170"/></g>
+<g class="ln r"><line x1="394" y1="196" x2="394" y2="242" marker-end="url(#ahr)"/></g>
+</svg>
+<figcaption>The implemented stack. Data and control both cross the HCI; above it, IP traffic goes through the adaptation and the host's own IP stack, applications that sit directly on the link layer use their own protocol identifier, and control clients (events, settings, firmware update) talk to the controller through the same multiplexer.</figcaption>
+</figure>
+
+<h2 id="s-rules">Scope and rules</h2>
+<p>This paper describes version 1 of the implementation: the C11 core in <span class="tt">components/opal</span>, the ESP-IDF firmware in <span class="tt">firmware/opal_node</span>, the Linux daemon <span class="tt">opald</span>, the Rust library <span class="tt">opal-hci</span>, the terminal client <span class="tt">opal-tui</span> and the Android test app. Four rules shape the design and are applied everywhere below.</p>
+<div class="env"><b>Rule 1 — strict layering.</b> A layer offers services through primitives: requests go down, confirmations and indications come up. A layer never reads the content of the data units it carries.</div>
+<div class="env"><b>Rule 2 — explicit multiplexing.</b> Every data unit handed to the link layer carries a 16-bit protocol identifier. Nothing is ever recognised by its first bytes.</div>
+<div class="env"><b>Rule 3 — cross-layer information goes through a service.</b> The IP adaptation needs the neighbours' keys to compute their addresses; it reads them from the discovery service, the way SLAAC reads a MAC address from an interface.</div>
+<div class="env"><b>Rule 4 — mechanism below, policy in the driver.</b> Primitives such as "move to channel 11 with this peer" exist, but when to use them is the driver's decision, as scanning is for an 802.11 driver. They are exposed to hosts for testing only.</div>
+
+<h2 id="s-svc">Link-layer services</h2>
+<p>The link layer offers five services (Table&nbsp;<a href="#t-svc">1</a>). The yellow paper's attribute publication has become a <em>service advertisement</em>: an application registers an identifier and a few bytes, and neighbours learn them from the beacons before any data is exchanged. Two functions are deliberately not services: channel coordination and privacy are performed by the link layer on its own, and only their effects are visible above it (a neighbour announced away, an identity lost and another appearing).</p>
+
+<div class="tw wide" id="t-svc">
+<table>
+<caption>Link-layer services and their primitives (↓ request, ↑ confirmation or indication). SDUs are at most 1440 bytes.</caption>
+<thead><tr><th>Service</th><th>Primitives</th><th>Properties</th></tr></thead>
+<tbody>
+<tr><td><b>S1</b> Neighbour discovery</td><td>↑ <span class="tt">NBR.ind</span>(event, addr, pub, rssi) · ↓ <span class="tt">NBR.list</span></td><td>Events new, updated, away, back, lost. Trickle-paced beacons with a seen filter; <span class="tt">pub</span> is the X25519 key that also keys the links.</td></tr>
+<tr><td><b>S2</b> Service advertisement</td><td>↓ <span class="tt">SVC.register</span>(id, data), <span class="tt">SVC.withdraw</span>(id), <span class="tt">SVC.subscribe</span>(id) · ↑ <span class="tt">SVC.ind</span>(addr, services)</td><td>Up to 8 services of 32 bytes, 120 bytes of beacon in all. A change resets Trickle, so it spreads within tens of milliseconds.</td></tr>
+<tr><td><b>S3</b> Public group data</td><td>↓ <span class="tt">GROUP.req</span>(public, proto, sdu) · ↑ <span class="tt">GROUP.ind</span>(src, proto, sdu, rssi)</td><td>One frame to every neighbour in range; sent once, in clear.</td></tr>
+<tr><td><b>S4</b> Keyed group data</td><td>↓ <span class="tt">GROUP.key</span>(K), <span class="tt">GROUP.req</span>(keyed, proto, sdu) · ↑ <span class="tt">GROUP.ind</span></td><td>AES-CCM under a key shared by the members; distributing it is an upper-layer matter.</td></tr>
+<tr><td><b>S5</b> Unicast data</td><td>↓ <span class="tt">UNITDATA.req</span>(dst, proto, sdu) · ↑ <span class="tt">UNITDATA.conf</span>(tag, delivered), <span class="tt">UNITDATA.ind</span>(src, proto, sdu, rssi)</td><td>Encrypted per link from the first frame, no handshake; MAC acknowledgement and retries.</td></tr>
+</tbody></table></div>
+
+<h3 id="s-ids">Two identifiers, two namespaces</h3>
+<p>The <em>protocol identifier</em> says what an SDU contains. Its values are EtherTypes, so a bridge to Ethernet needs no table: 0x0800 for IPv4, 0x86DD for IPv6, 0x88B5 and 0x88B6 (IEEE 802 local experimental) for the test tools. An application that runs directly on the link layer, in place of IP, takes its own value.</p>
+<p>The <em>service identifier</em> says what a node offers. It is the first four bytes of SHA-256 of a name such as <span class="tt">opal.name</span>, as in Wi-Fi Aware and DNS-SD. The two are independent: a service can be advertised at the link layer and then reached over TCP, which is what the test applications do (Section&nbsp;<a href="#s-apps">8</a>).</p>
+
+<h2 id="s-air">On the air</h2>
+<p>In version 1 the MAC and PHY are those of 802.11: OPAL frames travel as the payload of ESP-NOW vendor-specific action frames, at 6&nbsp;Mb/s OFDM on the social channel (6 by default). Every Wi-Fi station decodes their header and defers to them, and the hardware performs carrier sense, backoff, acknowledgements and retries. ESP-NOW version 2 carries up to 1470 bytes; OPAL's own overhead on a data frame is 24 bytes, so the link MTU is 1440 (Figure&nbsp;<a href="#f-frames">2</a>).</p>
+
+<figure class="wide" id="f-frames">
+<svg viewBox="0 0 680 300" role="img" aria-label="Frame nesting: an 802.11 action frame carries an ESP-NOW element whose payload is the OPAL frame. The OPAL header (magic, version and type, flags, priority) is followed, in a beacon, by the public key, sequence, services version, home channel and TLVs; in a data frame by the link identifier, sequence, and the encrypted inner byte, protocol identifier and SDU, then the tag; in a group frame by the group identifier, sequence, protocol identifier and SDU.">
+<text x="8" y="16" class="sm it">802.11 MPDU (MAC header parsed and honoured by every Wi-Fi station)</text>
+<g class="bx"><rect x="8" y="24" width="96" height="30" class="fl2"/><rect x="104" y="24" width="120" height="30"/><rect x="224" y="24" width="400" height="30" class="fl"/><rect x="624" y="24" width="48" height="30"/></g>
+<g text-anchor="middle" class="sm"><text x="56" y="43">MAC header</text><text x="164" y="43">action · ESP-NOW</text><text x="424" y="43" class="bd">OPAL frame (≤ 1470 B)</text><text x="648" y="43">FCS</text></g>
+<g class="ln dot"><line x1="224" y1="54" x2="8" y2="80"/><line x1="624" y1="54" x2="672" y2="80"/></g>
+<text x="350" y="72" class="sm it">OPAL header, 5 bytes, in every frame</text>
+<g class="bx"><rect x="8" y="80" width="72" height="28" class="fl"/><rect x="80" y="80" width="84" height="28" class="fl"/><rect x="164" y="80" width="56" height="28" class="fl"/><rect x="220" y="80" width="56" height="28" class="fl"/><rect x="276" y="80" width="396" height="28" class="dash"/></g>
+<g text-anchor="middle" class="sm"><text x="44" y="98" class="tt">'OP'</text><text x="122" y="98">ver 2 | type</text><text x="192" y="98">flags</text><text x="248" y="98">prio</text><text x="474" y="98" class="it">body, by type</text></g>
+<text x="8" y="134" class="bd sm">beacon</text>
+<g class="bx"><rect x="70" y="122" width="44" height="26" class="fl"/><rect x="114" y="122" width="120" height="26"/><rect x="234" y="122" width="44" height="26"/><rect x="278" y="122" width="60" height="26"/><rect x="338" y="122" width="58" height="26"/><rect x="396" y="122" width="276" height="26" class="fl2"/></g>
+<g text-anchor="middle" class="sm"><text x="92" y="139">hdr</text><text x="174" y="139">pub key (32)</text><text x="256" y="139">seq</text><text x="308" y="139">svc ver</text><text x="367" y="139">home ch</text><text x="534" y="139">TLVs: SVC · AWAY · RECOG · EPOCH · SEEN</text></g>
+<text x="8" y="182" class="bd sm">data</text>
+<g class="bx"><rect x="70" y="170" width="44" height="26" class="fl"/><rect x="114" y="170" width="52" height="26"/><rect x="166" y="170" width="44" height="26"/><rect x="210" y="170" width="400" height="26" class="fl2"/><rect x="610" y="170" width="62" height="26"/></g>
+<g text-anchor="middle" class="sm"><text x="92" y="187">hdr</text><text x="140" y="187">link id</text><text x="188" y="187">seq</text><text x="410" y="187">AES-CCM( inner 1 · <tspan class="bd">proto 2</tspan> · SDU ≤ 1440 )</text><text x="641" y="187">tag 8</text></g>
+<text x="8" y="230" class="bd sm">group</text>
+<g class="bx"><rect x="70" y="218" width="44" height="26" class="fl"/><rect x="114" y="218" width="52" height="26"/><rect x="166" y="218" width="44" height="26"/><rect x="210" y="218" width="400" height="26" class="fl2"/><rect x="610" y="218" width="62" height="26" class="dash"/></g>
+<g text-anchor="middle" class="sm"><text x="92" y="235">hdr</text><text x="140" y="235">group id</text><text x="188" y="235">seq</text><text x="410" y="235"><tspan class="bd">proto 2</tspan> · SDU — in clear if group id = 0, else AES-CCM</text><text x="641" y="235">tag (keyed)</text></g>
+<text x="8" y="270" class="sm">The <tspan class="bd">inner</tspan> byte separates user SDUs (0) from the link layer's own messages inside the encrypted link:</text>
+<text x="8" y="286" class="sm">rendezvous request, accept, refuse and end, and contact sharing. It never reaches the host.</text>
+</svg>
+<figcaption>Nesting on the air. Only the beacon carries the full public key; data frames carry a 4-byte identifier derived with the link key, so a receiver finds the key in one lookup. The protocol identifier is inside the encryption on unicast and keyed group frames.</figcaption>
+</figure>
+
+<h3 id="s-keys">Keys and addresses</h3>
+<p>Each node holds an X25519 key pair; with the privacy extension it rotates every epoch. The link address and the link keys follow from the public keys alone, so two nodes that have heard one beacon each can talk encrypted without exchanging a frame:</p>
+<div class="eq">$$\mathrm{addr}(A) = \mathrm{SHA256}(\texttt{opal-addr} \,\|\, P_A)_{0..5},$$</div>
+<div class="eq">$$K_{AB} \,\|\, \mathrm{lid}_{AB} = \mathrm{HKDF}(s,\, X25519(a, P_B),\, \texttt{opal-link-v1}),$$</div>
+<p class="noind">with the locally administered bit set in the address, \(s = P_{\min} \| P_{\max}\) the two public keys sorted to form the salt, a 16-byte AES-CCM key and a 4-byte link identifier. Sequence numbers in a 64-frame window reject replays.</p>
+
+<div class="tw" id="t-tlv">
+<table>
+<caption>Beacon TLVs.</caption>
+<thead><tr><th>Type</th><th>Content</th></tr></thead>
+<tbody>
+<tr><td>1 SVC</td><td>service id (4), data (≤ 32)</td></tr>
+<tr><td>2 AWAY</td><td>channel, remaining ms: absent on a rendezvous</td></tr>
+<tr><td>3 RECOG</td><td>8-byte tag a contact recognises (privacy)</td></tr>
+<tr><td>4 EPOCH</td><td>current epoch number (privacy)</td></tr>
+<tr><td>5 SEEN</td><td>128-bit Bloom filter of the neighbours heard</td></tr>
+</tbody></table></div>
+
+<h2 id="s-hci">Host–controller interface</h2>
+<p>The controller runs everything from the link layer down; the host runs everything above. Between them, the OPAL HCI carries exactly the primitives of Table&nbsp;<a href="#t-svc">1</a>, in binary, plus a few controller commands. The model is Bluetooth's HCI, and the reasoning is the same: the timing-critical part stays on the radio, and the host needs no driver, only a serial port. Every operating system already has one for USB CDC-ACM, Android included.</p>
+<p><em>Framing.</em> Each packet travels as <span class="tt">0x00 COBS(packet) 0x00</span>. Consistent overhead byte stuffing removes every zero from the packet, so a zero always starts a new one; a reader that loses bytes resynchronises at the next zero, and human-readable text, which never contains a zero, can share the port. Integers are little-endian, except the fields copied to or from the air as they are (protocol and service identifiers), which keep network order.</p>
+<p><em>Packet classes.</em> Codes 0x01–0x3F are commands, each with a sequence byte and answered by one response; 0x40 and 0x41 are the two data requests; codes from 0x80 up come from the controller: the response, the data confirmation and indications, and the events of S1, S2 and channel coordination (Table&nbsp;<a href="#t-hci">3</a>).</p>
+
+<div class="tw" id="t-hci">
+<table>
+<caption>HCI packets (the full layouts are in <span class="tt">docs/hci.md</span>).</caption>
+<thead><tr><th>Code</th><th>Packet</th></tr></thead>
+<tbody>
+<tr><td>0x01–0x03</td><td>INFO, ATTACH, NBR.LIST</td></tr>
+<tr><td>0x04–0x08</td><td>SVC.REGISTER, WITHDRAW, SUBSCRIBE, UNSUBSCRIBE; GROUP.KEY</td></tr>
+<tr><td>0x09–0x0D</td><td>CHAN.RENDEZVOUS, CHAN.END (testing); PRIV.SET; TIME.SET; CONTACT.SHARE</td></tr>
+<tr><td>0x0E–0x11</td><td>NAME.SET, STATS, RADIO, DISCOVERY (testing)</td></tr>
+<tr><td>0x12–0x14</td><td>CONFIG.GET, SET, RESET</td></tr>
+<tr><td>0x30–0x34</td><td>OTA.BEGIN, DATA, END, ABORT; REBOOT</td></tr>
+<tr><td>0x40, 0x41</td><td>UNITDATA.req (tag, dst, proto, sdu), GROUP.req</td></tr>
+<tr><td>0x80, 0x81</td><td>RSP (op, seq, status, result), UNITDATA.conf</td></tr>
+<tr><td>0x82–0x88</td><td>UNITDATA.ind, GROUP.ind, NBR.ind, SVC.ind, CHAN.ind, CONTACT.ind, FLOW.ind</td></tr>
+</tbody></table></div>
+
+<p><em>Flow control.</em> The USB-Serial-JTAG peripheral of both chips drops bytes when its receive buffer is full; USB gives no backpressure. Data requests therefore use credits, as in Bluetooth: INFO announces how many the host may have outstanding (8, which fill the 16&nbsp;KB buffer with full packets), and FLOW.ind returns them. The controller takes a request from its buffer only when the radio queue has room, so a full radio holds the credits, the host's write blocks, and the backpressure reaches the host's IP stack instead of losing segments inside the dongle (Figure&nbsp;<a href="#f-credits">3</a>). Commands need no credit: the host waits for each response.</p>
+
+<figure id="f-credits">
+<svg viewBox="0 0 330 250" data-loop="8" data-poster="80" role="img" aria-label="Credit-based flow control: the host sends data requests while it has credits; when the radio queue is full the controller stops taking requests, credits run out and the host waits; as frames leave the radio, FLOW.ind returns credits.">
+<text x="50" y="16" text-anchor="middle" class="bd">host</text><text x="250" y="16" text-anchor="middle" class="bd">controller</text>
+<g class="ln"><line x1="50" y1="24" x2="50" y2="240"/><line x1="250" y1="24" x2="250" y2="240"/></g>
+<rect class="bx fl2" x="268" y="40" width="54" height="120"/><text x="295" y="34" text-anchor="middle" class="sm it">radio queue</text>
+<g class="bx th fl">
+<rect x="272" y="140" width="46" height="14" data-op="0:0;10:0;11:1;100:1"/><rect x="272" y="124" width="46" height="14" data-op="0:0;20:0;21:1;100:1"/><rect x="272" y="108" width="46" height="14" data-op="0:0;30:0;31:1;100:1"/><rect x="272" y="92" width="46" height="14" data-op="0:0;40:0;41:1;100:1"/>
+</g>
+<g class="ln r">
+<line x1="50" y1="44" x2="246" y2="60" marker-end="url(#ahr)" data-op="0:0;2:0;3:1;100:1"/>
+<line x1="50" y1="64" x2="246" y2="80" marker-end="url(#ahr)" data-op="0:0;12:0;13:1;100:1"/>
+<line x1="50" y1="84" x2="246" y2="100" marker-end="url(#ahr)" data-op="0:0;22:0;23:1;100:1"/>
+<line x1="50" y1="104" x2="246" y2="120" marker-end="url(#ahr)" data-op="0:0;32:0;33:1;100:1"/>
+</g>
+<text x="56" y="40" class="sm rf" data-op="0:0;2:0;3:1;100:1">UNITDATA.req</text>
+<g data-op="0:0;45:0;46:1;100:1"><text x="56" y="140" class="sm it">no credit left: the write blocks</text><line class="ln dash" x1="50" y1="146" x2="50" y2="186" style="stroke-width:3"/></g>
+<g data-op="0:0;62:0;63:1;100:1"><line class="ln" x1="250" y1="190" x2="54" y2="206" marker-end="url(#ahr)"/><text x="160" y="190" text-anchor="middle" class="sm">FLOW.ind (credits)</text></g>
+<g data-op="0:0;58:0;59:1;100:1"><text x="246" y="176" text-anchor="end" class="sm it">a frame leaves the radio</text></g>
+<g data-op="0:0;72:0;73:1;100:1"><line class="ln r" x1="50" y1="214" x2="246" y2="230" marker-end="url(#ahr)"/><text x="56" y="232" class="sm rf">next request</text></g>
+</svg>
+<figcaption>Credit-based flow control on the HCI (click to pause). The controller takes a data request only when its radio queue has room, so the host is held back as by a full network-card queue.</figcaption>
+</figure>
+
+<p><em>Late subscribers.</em> A host may attach, or subscribe to a service, after the controller has learnt its neighbours. NBR.LIST replays the neighbour table at once; for services, the controller marks every neighbour and delivers its current services again at its next beacon, within one maximum Trickle interval, without counting it as a change. The first version did not do this, and a daemon started after a phone had named itself never learnt the name.</p>
+
+<h2 id="s-host">The host side</h2>
+<p>A controller has one USB port and one HCI session; a host has many programs that care about it. On Linux the program that owns the port is <span class="tt">opald</span>, one instance per dongle, started by udev and systemd when the dongle is plugged in (<span class="tt">opald@ttyACM0.service</span>) and stopped when it is removed. It runs as root with only <span class="tt">CAP_NET_ADMIN</span>, and does two things (Figure&nbsp;<a href="#f-opald">4</a>).</p>
+<p><em>Data plane.</em> It creates a TUN interface named after the dongle's USB serial (<span class="tt">opal-2abc</span>), and moves IP packets between it and the link layer (Section&nbsp;<a href="#s-ip">6</a>).</p>
+<p><em>Control plane.</em> It multiplexes the HCI on a Unix stream socket, <span class="tt">/run/opal/opal-2abc.sock</span>, speaking the same COBS-framed packets as USB. Clients send commands and get their own responses; opald answers ATTACH itself, renumbers the tags of data requests so two clients never mix confirmations, keeps service subscriptions per client, sends link events to every client, and keeps IP data for itself. The same client code opens a serial port or a socket. This is the split Wi-Fi has on Linux, with sockets for data and <span class="tt">nl80211</span> or <span class="tt">wpa_supplicant</span>'s control socket for the link: an application that only moves data needs nothing but sockets, and one that wants to know who is around opens the control socket.</p>
+
+<figure id="f-opald">
+<svg viewBox="0 0 330 292" role="img" aria-label="opald owns the dongle's serial port. It exposes a TUN interface to the kernel's IP stack, used by ordinary applications, and a Unix socket used by control clients such as opal-tui and opal_hci.py.">
+<rect class="bx fl2" x="110" y="252" width="110" height="32"/><text x="165" y="272" text-anchor="middle" class="sm">dongle (controller)</text>
+<line class="ln" x1="165" y1="252" x2="165" y2="222"/><text x="172" y="240" class="sm it">USB, HCI</text>
+<rect class="bx" x="20" y="128" width="290" height="94" style="stroke-width:1.4"/><text x="30" y="144" class="bd">opald</text><text x="300" y="144" text-anchor="end" class="sm it">one per dongle</text>
+<g class="bx th"><rect x="32" y="154" width="128" height="56" class="fl"/><rect x="170" y="154" width="128" height="56" class="fl"/></g>
+<g text-anchor="middle" class="sm"><text x="96" y="172">IP adaptation</text><text x="96" y="186">addresses, routes,</text><text x="96" y="200">spoof check</text><text x="234" y="172">HCI multiplexer</text><text x="234" y="186">tags, subscriptions,</text><text x="234" y="200">event fan-out</text></g>
+<line class="ln" x1="96" y1="128" x2="96" y2="100"/><text x="102" y="116" class="sm tt">opal-2abc</text>
+<line class="ln" x1="234" y1="128" x2="234" y2="100"/><text x="240" y="116" class="sm tt">.sock</text>
+<rect class="bx" x="32" y="70" width="128" height="30"/><text x="96" y="89" text-anchor="middle" class="sm">kernel IP stack</text>
+<line class="ln" x1="96" y1="70" x2="96" y2="44"/>
+<rect class="bx" x="32" y="14" width="128" height="30"/><text x="96" y="33" text-anchor="middle" class="sm">nc, ssh, iperf3, …</text>
+<g class="bx"><rect x="170" y="70" width="128" height="30"/><rect x="170" y="14" width="128" height="30"/></g>
+<text x="234" y="89" text-anchor="middle" class="sm">opal-tui: events</text><text x="234" y="33" text-anchor="middle" class="sm">opal_hci.py: settings</text>
+<line class="ln" x1="234" y1="70" x2="234" y2="44"/>
+</svg>
+<figcaption>opald: a data plane (a TUN interface for the kernel's IP stack) and a control plane (a socket that multiplexes the HCI for any number of clients). opal-tui uses both: sockets for messages, the control socket for neighbours and names.</figcaption>
+</figure>
+
+<p><em>Android.</em> An app cannot create a network interface, but a VPN service can. <span class="tt">OpalVpnService</span> owns the USB link and a TUN whose routes cover only the OPAL prefixes, so all other traffic keeps using the phone's usual networks. Android does not route multicast through a VPN, so the service builds and parses the chat's group datagrams (UDP to <span class="tt">ff02::1</span>) itself. The control plane is in-process: the app's views read link events from the same object that owns the HCI.</p>
+
+<h2 id="s-ip">IP over OPAL</h2>
+<p>The adaptation plays the part RFC 2464 plays for Ethernet. Its decisions follow from Rule&nbsp;3: everything it needs about a neighbour, it computes from the discovery service, so nothing of IP's own neighbour machinery goes on the air.</p>
+<div class="env"><b>Addresses from the key.</b> Every node derives its addresses from its public key, not from its link address (Table&nbsp;<a href="#t-addr">4</a>). They are as stable as the key: fixed without the privacy extension, rotating with it, and a rotation is then simply an address change.</div>
+<div class="env"><b>Resolution without ARP or Neighbor Discovery.</b> A neighbour's addresses are computed from the key in its NBR.ind, and opald installs a host route for each (<span class="tt">/128</span> and <span class="tt">/32</span>). Router solicitations, MLD and IGMP are dropped; the interface sets <span class="tt">addr_gen_mode</span> so the kernel invents no address of its own.</div>
+<div class="env"><b>Mapping.</b> Unicast goes to S5 with proto 0x86DD or 0x0800; multicast and broadcast go to S3, public group. The MTU is the link's, 1440 bytes.</div>
+<div class="env"><b>Spoof check.</b> A packet is accepted only if its source address derives from the key of the neighbour that sent the frame, which the link layer has authenticated. An IP address on OPAL is therefore as hard to forge as the key it comes from.</div>
+
+<div class="tw" id="t-addr">
+<table>
+<caption>Addresses of a node with public key \(P\); \(h = \mathrm{SHA256}(\texttt{opal-ip} \| P)\).</caption>
+<thead><tr><th>Kind</th><th>Address</th></tr></thead>
+<tbody>
+<tr><td>IPv6 ULA</td><td><span class="tt">fd4f:5041:4c00::/64</span> + \(h_{0..7}\)</td></tr>
+<tr><td>IPv6 link-local</td><td><span class="tt">fe80::/64</span> + \(h_{0..7}\)</td></tr>
+<tr><td>IPv4</td><td><span class="tt">10.</span>\(h_8.h_9.h_{10}\)<span class="tt">/8</span></td></tr>
+</tbody></table></div>
+<p>The ULA prefix spells "OPAL" in its global identifier. The IPv4 space is 24 bits, enough for a neighbourhood but not collision-free at scale, and it can overlap a LAN that uses 10/8; IPv6 is the address family to rely on.</p>
+
+<h2 id="s-ctl">Settings and firmware update</h2>
+<p><em>Runtime settings.</em> What can change without recompiling is a setting, read and written over the HCI and kept in the controller's flash (Table&nbsp;<a href="#t-set">5</a>). CONFIG.GET returns each one with its range, default and whether it needs a reboot, so a host lists them instead of hard-coding them. What decides which code is compiled in, the privacy extension, rendezvous and the seen filter, stays a build option.</p>
+
+<div class="tw" id="t-set">
+<table>
+<caption>Runtime settings (CONFIG.*).</caption>
+<thead><tr><th>Setting</th><th>Range</th><th class="n">Default</th></tr></thead>
+<tbody>
+<tr><td>tx_power_dbm</td><td>2–20</td><td class="n">20</td></tr>
+<tr><td>phy_rate</td><td>1, 2 Mb/s DSSS; 6, 12, 24 OFDM</td><td class="n">6</td></tr>
+<tr><td>social_channel (reboot)</td><td>1–13</td><td class="n">6</td></tr>
+<tr><td>trickle_imin_ms</td><td>10–10000</td><td class="n">100</td></tr>
+<tr><td>trickle_imax_ms</td><td>10–60000</td><td class="n">1000</td></tr>
+<tr><td>trickle_k / trickle_delta</td><td>0–16</td><td class="n">2 / 1</td></tr>
+<tr><td>privacy_epoch_s</td><td>10–86400</td><td class="n">900</td></tr>
+</tbody></table></div>
+
+<p><em>Firmware update.</em> The flash holds two application slots. A host writes the image into the slot that is not running, 1&nbsp;KB per command, each response giving the next offset to send; it ends with the image's SHA-256, which the controller checks before marking the new slot bootable (Figure&nbsp;<a href="#f-ota">5</a>). The new image starts <em>pending verification</em>: it becomes permanent when it receives its first HCI command, which proves that the USB link works, or after two minutes; a crash before that returns the bootloader to the old image. An 834&nbsp;KB image takes 5 to 7 seconds from the phone. On both chips the USB link survives the software reset, so the host attaches again on the same port rather than waiting for a new device.</p>
+
+<figure id="f-ota">
+<svg viewBox="0 0 330 262" data-loop="9" data-poster="99" role="img" aria-label="Firmware update sequence: OTA.BEGIN with the size, answered after the erase; OTA.DATA chunks of 1 KB each answered with the next offset; OTA.END with the SHA-256; REBOOT; the new image is pending until the first HCI command, otherwise the bootloader rolls back.">
+<text x="50" y="16" text-anchor="middle" class="bd">host</text><text x="250" y="16" text-anchor="middle" class="bd">controller</text>
+<g class="ln"><line x1="50" y1="24" x2="50" y2="254"/><line x1="250" y1="24" x2="250" y2="254"/></g>
+<g data-op="0:0;3:0;4:1;100:1"><line class="ln r" x1="50" y1="40" x2="246" y2="48" marker-end="url(#ahr)"/><text x="56" y="36" class="sm rf">OTA.BEGIN(size)</text></g>
+<g data-op="0:0;12:0;13:1;100:1"><rect class="bx fl2" x="244" y="50" width="12" height="20"/><text x="240" y="64" text-anchor="end" class="sm it">erase slot</text><line class="ln" x1="250" y1="74" x2="54" y2="82" marker-end="url(#ahr)"/><text x="244" y="90" text-anchor="end" class="sm">RSP(max, partition)</text></g>
+<g data-op="0:0;24:0;25:1;100:1"><line class="ln r" x1="50" y1="104" x2="246" y2="110" marker-end="url(#ahr)"/><text x="56" y="100" class="sm rf">OTA.DATA(off, 1 KB) × N</text><line class="ln" x1="250" y1="114" x2="54" y2="120" marker-end="url(#ahr)"/><text x="244" y="128" text-anchor="end" class="sm">RSP(next offset)</text></g>
+<g data-op="0:0;42:0;43:1;100:1"><line class="ln r" x1="50" y1="146" x2="246" y2="152" marker-end="url(#ahr)"/><text x="56" y="142" class="sm rf">OTA.END(SHA-256)</text><text x="244" y="168" text-anchor="end" class="sm it">check, set boot slot</text></g>
+<g data-op="0:0;56:0;57:1;100:1"><line class="ln r" x1="50" y1="182" x2="246" y2="188" marker-end="url(#ahr)"/><text x="56" y="178" class="sm rf">REBOOT</text></g>
+<g data-op="0:0;68:0;69:1;100:1"><text x="244" y="206" text-anchor="end" class="sm it">new image, pending</text></g>
+<g data-op="0:0;78:0;79:1;100:1"><line class="ln r" x1="50" y1="222" x2="246" y2="228" marker-end="url(#ahr)"/><text x="56" y="218" class="sm rf">INFO (first command)</text><text x="244" y="246" text-anchor="end" class="sm bd">image confirmed</text></g>
+</svg>
+<figcaption>Firmware update over the HCI. Without a first command within two minutes, or after a crash, the bootloader returns to the previous image.</figcaption>
+</figure>
+
+<h2 id="s-apps">Applications</h2>
+<p>The test applications, <span class="tt">opal-tui</span> on the PC and the Android app, are ordinary IP programs that also listen to the control plane. They speak the same small protocol (Table&nbsp;<a href="#t-app">6</a>). Nothing in it is specific to OPAL: the same programs would chat with any IP host. What OPAL adds is above and below it: names and statuses travel as service advertisements, so a neighbour is named the moment it is heard, before any packet is exchanged, and the addresses to send to come from the discovery service.</p>
+
+<div class="tw" id="t-app">
+<table>
+<caption>The test applications' protocol.</caption>
+<thead><tr><th>Where</th><th>What</th></tr></thead>
+<tbody>
+<tr><td>UDP 4242</td><td>0x01 text to one neighbour; 0x04 text to everyone (to <span class="tt">ff02::1</span>); 0x02 ping and 0x03 pong (seq u32, time u64)</td></tr>
+<tr><td>TCP 4243</td><td>one file: name length u16, name, size u64, bytes</td></tr>
+<tr><td>S2</td><td><span class="tt">opal.name</span>, <span class="tt">opal.status</span>, <span class="tt">opal.host</span> (host name, for opald's hosts file)</td></tr>
+</tbody></table></div>
+
+<h2 id="s-meas">Measured behaviour</h2>
+<p>The numbers below come from the bench reports in the repository, which state hardware, placement, method and limitations; each is one or a few runs on two boards a few centimetres to a metre apart, so they describe the implementation, not the protocol at range.</p>
+
+<div class="tw" id="t-meas">
+<table>
+<caption>Measured on ESP32-C6 and ESP32-S3 pairs (bench/2026-12-23-ip, 2026-12-26-txpower).</caption>
+<thead><tr><th>Quantity</th><th class="n">Value</th></tr></thead>
+<tbody>
+<tr><td>Unicast, host to host, 100 B / 1440 B</td><td class="n">2.9–4.0 / 11.6–12.9 ms</td></tr>
+<tr><td>Public group, 100 B / 1440 B</td><td class="n">1.4–1.9 / 7.6–8.7 ms</td></tr>
+<tr><td>ping over IPv6, 56 B / 1392 B</td><td class="n">6.7 / 25 ms median</td></tr>
+<tr><td>TCP (iperf3), one flow</td><td class="n">≈ 2 Mb/s</td></tr>
+<tr><td>Service advertisement to a neighbour</td><td class="n">≈ 90 ms</td></tr>
+<tr><td>Firmware update, 834 KB, from the phone</td><td class="n">5–7 s</td></tr>
+</tbody></table></div>
+
+<p>Two observations matter for what comes next. TCP is limited by the 12.6&nbsp;ms a full frame takes, most of it USB and scheduling on both sides rather than air time: batching several frames per USB transfer, or a faster PHY rate chosen per neighbour, are the obvious next steps. And group frames, sent once, are the honest probe of a link: unicast retransmissions hide raw loss, at the cost of latency.</p>
+
+<h2 id="s-gaps">Not yet implemented</h2>
+<ol class="steps">
+<li>The driver's channel policy: rendezvous exist as primitives and work, but nothing triggers them automatically yet (Rule&nbsp;4).</li>
+<li>Group key distribution, and group frames with NACK or leader-based reliability.</li>
+<li>Rate adaptation per neighbour; every frame uses the configured rate.</li>
+<li>Opportunistic retransmission and multi-hop forwarding, which belong above the link layer.</li>
+<li>OPAL's own PHY: version 1 relies on the 802.11 PHY and MAC.</li>
+</ol>
+
+<h2 class="nn" id="s-refs">References</h2>
+<ol class="refs">
+<li>L. Loiseau. <em>OPAL: an Opportunistic Ad-hoc Link layer for mobile mesh communication.</em> Yellow paper, <span class="tt">docs/whitepaper.html</span>, 2026.</li>
+<li>Bluetooth SIG. <em>Bluetooth Core Specification</em>, Vol. 4: Host Controller Interface.</li>
+<li>S. Cheshire, M. Baker. <em>Consistent Overhead Byte Stuffing.</em> IEEE/ACM Transactions on Networking, 7(2), 1999.</li>
+<li>M. Crawford. <em>Transmission of IPv6 Packets over Ethernet Networks.</em> RFC 2464, IETF, 1998.</li>
+<li>R. Hinden, B. Haberman. <em>Unique Local IPv6 Unicast Addresses.</em> RFC 4193, IETF, 2005.</li>
+<li>S. Thomson, T. Narten, T. Jinmei. <em>IPv6 Stateless Address Autoconfiguration.</em> RFC 4862, IETF, 2007.</li>
+<li>A. Langley, M. Hamburg, S. Turner. <em>Elliptic Curves for Security.</em> RFC 7748, IETF, 2016.</li>
+<li>H. Krawczyk, P. Eronen. <em>HMAC-based Extract-and-Expand Key Derivation Function (HKDF).</em> RFC 5869, IETF, 2010.</li>
+<li>D. Whiting, R. Housley, N. Ferguson. <em>Counter with CBC-MAC (CCM).</em> RFC 3610, IETF, 2003.</li>
+<li>P. Levis, T. Clausen, J. Hui, O. Gnawali, J. Ko. <em>The Trickle Algorithm.</em> RFC 6206, IETF, 2011.</li>
+<li>Espressif Systems. <em>ESP-NOW</em> and <em>Over The Air Updates (OTA).</em> ESP-IDF Programming Guide, v6.1.</li>
+<li>Wi-Fi Alliance. <em>Wi-Fi Aware (Neighbor Awareness Networking) Specification.</em></li>
+</ol>
+
+</div>
+
+<script>
+{
+// (the yellow paper's generated ladder figure is not used here)
+
+// Animation engine: data-tr / data-op / data-draw / data-pulse become CSS keyframes
+const animate = () => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sheet = [];
+  let n = 0;
+  const pts = s => s.split(';').map(p => { const i = p.indexOf(':'); return [parseFloat(p.slice(0, i)), p.slice(i + 1).trim()]; });
+  for (const svg of document.querySelectorAll('svg[data-loop]')) {
+    const L = +svg.dataset.loop, poster = +(svg.dataset.poster || 100);
+    svg.addEventListener('click', () => svg.classList.toggle('paused'));
+    for (const el of svg.querySelectorAll('[data-tr],[data-op],[data-draw],[data-pulse]')) {
+      const fr = {};
+      const add = (p, prop, v) => { (fr[p] = fr[p] || {})[prop] = v; };
+      const track = (list, prop, f) => {
+        const q = pts(list);
+        if (q[0][0] > 0) q.unshift([0, q[0][1]]);
+        if (q[q.length - 1][0] < 100) q.push([100, q[q.length - 1][1]]);
+        for (const [p, v] of q) add(p, prop, f(v));
+      };
+      const d = el.dataset;
+      if (d.tr) track(d.tr, 'transform', v => { const [x, y] = v.split(',').map(Number); return `translate(${x}px,${y}px)`; });
+      if (d.op) track(d.op, 'opacity', v => v);
+      if (d.draw) {
+        const [a, b] = d.draw.split(',').map(Number);
+        el.setAttribute('pathLength', '1');
+        el.style.strokeDasharray = '1 1';
+        track(`0:1;${a}:1;${b}:0;100:0`, 'stroke-dashoffset', v => v);
+      }
+      if (d.pulse) {
+        const [a, b] = d.pulse.split(',').map(Number);
+        el.style.transformBox = 'fill-box';
+        el.style.transformOrigin = 'center';
+        track(`0:0.2;${a}:0.2;${b}:1;100:1`, 'transform', v => `scale(${v})`);
+        track(`0:0;${a - 0.05}:0;${a}:0.9;${b}:0;100:0`, 'opacity', v => v);
+      }
+      const name = 'k' + (n++);
+      const body = Object.keys(fr).map(Number).sort((x, y) => x - y)
+        .map(p => `${p}%{${Object.entries(fr[p]).map(([k, v]) => `${k}:${v}`).join(';')}}`).join('');
+      sheet.push(`@keyframes ${name}{${body}}`);
+      el.style.animation = reduce ? `${name} ${L}s linear ${-Math.min(poster, 99.9) / 100 * L}s infinite paused` : `${name} ${L}s linear infinite`;
+    }
+  }
+  const st = document.createElement('style');
+  st.textContent = sheet.join('\n');
+  document.head.appendChild(st);
+};
+
+// Typesetter: flows the blocks of #src into two-column A4 pages
+const paginate = () => {
+  const src = document.getElementById('src'), book = document.getElementById('book');
+  book.innerHTML = '';
+  const title = document.getElementById('title');
+  const blocks = [...src.children].filter(b => b !== title);
+  blocks.forEach((b, i) => { if (b.tagName === 'P' && blocks[i - 1] && blocks[i - 1].tagName === 'P' && !b.classList.contains('noind')) b.classList.add('ind'); });
+  let page, cols, ci = 0, no = 0;
+  const queue = [];
+  const fits = c => c.scrollHeight <= c.clientHeight + 1;
+  const colsEmpty = () => cols.every(c => !c.firstChild);
+  const placeQueued = () => {
+    const top = page.querySelector('.top'), area = page.querySelector('.cols');
+    while (queue.length) {
+      const f = queue[0];
+      top.appendChild(f);
+      const tooBig = area.clientHeight < 0.25 * page.clientHeight || cols.some(c => !fits(c));
+      if (tooBig && top.children.length > 1) { top.removeChild(f); break; }
+      queue.shift();
+      if (tooBig) break;
+    }
+  };
+  const newPage = () => {
+    no++;
+    page = document.createElement('section');
+    page.className = 'page';
+    page.innerHTML = `<div class="hdr">${no > 1 ? '<i>OPAL in practice: layers, services and interfaces</i><span>Technical paper, API 2</span>' : ''}</div><div class="top"></div><div class="cols"><div class="col"></div><div class="col"></div></div><div class="ftr">${no}</div>`;
+    book.appendChild(page);
+    cols = [...page.querySelectorAll('.col')];
+    ci = 0;
+    placeQueued();
+  };
+  const advance = () => { if (ci === 0) ci = 1; else newPage(); };
+  const tokens = el => {
+    const t = [];
+    for (const nd of [...el.childNodes]) {
+      if (nd.nodeType === 3) nd.textContent.split(/(\s+)/).forEach(w => { if (w) t.push(w); });
+      else t.push(nd);
+    }
+    return t;
+  };
+  const fill = (el, toks) => el.replaceChildren(...toks.map(t => typeof t === 'string' ? document.createTextNode(t) : t));
+  const splitText = (b, c) => {
+    const toks = tokens(b);
+    let lo = 0, hi = toks.length - 1, best = 0;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      fill(b, toks.slice(0, mid));
+      if (fits(c)) { best = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    while (best > 0 && typeof toks[best - 1] === 'string' && !toks[best - 1].trim()) best--;
+    const words = toks.slice(0, best).filter(t => typeof t !== 'string' || t.trim()).length;
+    const left = toks.slice(best).filter(t => typeof t !== 'string' || t.trim()).length;
+    if (words < 4 || left < 2) { fill(b, toks); return null; }
+    fill(b, toks.slice(0, best));
+    b.classList.add('split');
+    const rest = b.cloneNode(false);
+    rest.classList.remove('ind', 'split');
+    rest.classList.add('cont');
+    rest.removeAttribute('id');
+    let r = toks.slice(best);
+    while (r.length && typeof r[0] === 'string' && !r[0].trim()) r.shift();
+    fill(rest, r);
+    return rest;
+  };
+  const splitList = (b, c) => {
+    const items = [...b.children];
+    let k = 0;
+    b.replaceChildren();
+    for (const li of items) { b.appendChild(li); if (!fits(c)) { b.removeChild(li); break; } k++; }
+    if (k === 0) { b.replaceChildren(...items); return null; }
+    const rest = b.cloneNode(false);
+    rest.removeAttribute('id');
+    rest.setAttribute('start', String((+b.getAttribute('start') || 1) + k));
+    rest.replaceChildren(...items.slice(k));
+    return rest;
+  };
+  const place = b => {
+    const c = cols[ci];
+    c.appendChild(b);
+    if (fits(c)) return;
+    const onlyHeads = [...c.children].every(x => x === b || /^H[23]$/.test(x.tagName));
+    let rest = null;
+    if (b.tagName === 'P' || b.classList.contains('env')) rest = splitText(b, c);
+    else if (b.tagName === 'OL') rest = splitList(b, c);
+    if (rest) { advance(); place(rest); return; }
+    if (onlyHeads) { advance(); return; }
+    c.removeChild(b);
+    const moved = [];
+    while (c.lastElementChild && /^H[23]$/.test(c.lastElementChild.tagName)) moved.unshift(c.removeChild(c.lastElementChild));
+    advance();
+    for (const m of moved) cols[ci].appendChild(m);
+    place(b);
+  };
+  newPage();
+  page.querySelector('.top').appendChild(title);
+  for (const b of blocks) {
+    if (b.classList.contains('wide')) {
+      if (!queue.length && !colsEmpty()) {
+        const top = page.querySelector('.top'), area = page.querySelector('.cols');
+        top.appendChild(b);
+        if (area.clientHeight >= 0.25 * page.clientHeight && cols.every(fits)) continue;
+        top.removeChild(b);
+      }
+      queue.push(b); if (colsEmpty()) placeQueued(); continue;
+    }
+    place(b);
+  }
+  while (queue.length) newPage();
+  src.remove();
+};
+
+const fit = () => { const z = Math.min(1, (innerWidth - 12) / 794); document.getElementById('book').style.zoom = z; };
+
+addEventListener('load', async () => {
+  try {
+    if (window.renderMathInElement) renderMathInElement(document.getElementById('src'), { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\(', right: '\\)', display: false }], throwOnError: false });
+  } catch (e) {}
+  try { await Promise.all(['13px LM', 'italic 13px LM', 'bold 13px LM', 'bold italic 13px LM'].map(f => document.fonts.load(f))); await document.fonts.ready; } catch (e) {}
+  paginate();
+  // Tables and figures are numbered where they land; rewrite the in-text references to match
+  const book = document.getElementById('book');
+  const num = sel => { const m = {}; book.querySelectorAll(sel).forEach((e, i) => { if (e.id) m[e.id] = i + 1; }); return m; };
+  const nums = Object.assign(num('.tw'), num('figure'));
+  book.querySelectorAll('a[href^="#t-"], a[href^="#f-"]').forEach(a => { const n = nums[a.getAttribute('href').slice(1)]; if (n) a.textContent = n; });
+  animate();
+  fit();
+  addEventListener('resize', fit);
+});
+}
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+</body>
+</html>

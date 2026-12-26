@@ -103,19 +103,19 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <div id="src">
 
 <div class="tb" id="title">
-<div class="draft">Draft v0.1 — for discussion. Mechanisms and numbers are proposals, not measurements, unless stated otherwise.</div>
+<div class="draft">Draft v0.2 — for discussion. Mechanisms and numbers are proposals, not measurements, unless stated otherwise. The implementation is described in the companion <a href="technical.html">technical paper</a>.</div>
 <h1>OPAL<span>An Opportunistic Ad-hoc Link layer for mobile mesh communication</span></h1>
 <div class="auth">Lucien Loiseau</div>
 <div class="date">December 2026</div>
 </div>
 
-<div class="abs"><i>Abstract</i>—Wi-Fi is the most widely deployed radio on earth, yet it is a poor substrate for ad hoc networking: its MAC is built around an access point, discovery is a scan, a secure link costs fourteen frames and is lost at the first disconnection, and broadcast is an afterthought. OPAL is a link layer (L1/L2) for opportunistic, infrastructure-less communication between mobile devices in the 2.4&nbsp;GHz band. It keeps exactly what Wi-Fi does well for coexistence, its channel access (CSMA/CA and the NAV), and redesigns everything above it around three goals: discover a neighbour within the time of one frame, make links free to create and re-create, and encrypt from the first byte without a handshake. OPAL exposes five services to the layers above: neighbour discovery, unicast data, group data, attribute publication and channel rendezvous. An optional privacy extension adds unlinkable, rotating identities that trusted contacts still recognise instantly. Multi-hop routing, delay-tolerant networking and IP are out of scope; they are built on top.</div>
+<div class="abs"><i>Abstract</i>—Wi-Fi is the most widely deployed radio on earth, yet it is a poor substrate for ad hoc networking: its MAC is built around an access point, discovery is a scan, a secure link costs fourteen frames and is lost at the first disconnection, and broadcast is an afterthought. OPAL is a link layer (L1/L2) for opportunistic, infrastructure-less communication between mobile devices in the 2.4&nbsp;GHz band. It keeps exactly what Wi-Fi does well for coexistence, its channel access (CSMA/CA and the NAV), and redesigns everything above it around three goals: discover a neighbour within the time of one frame, make links free to create and re-create, and encrypt from the first byte without a handshake. OPAL exposes five services to the layers above: neighbour discovery, unicast data, group data, service advertisement and channel rendezvous. An optional privacy extension adds unlinkable, rotating identities that trusted contacts still recognise instantly. Every data frame names the protocol it carries, so IP runs over OPAL as over Ethernet, with addresses derived from the nodes' keys; multi-hop routing and delay-tolerant networking are built on top.</div>
 <div class="kw"><i>Index Terms</i>—ad hoc networks, opportunistic networking, link layer, neighbour discovery, Wi-Fi coexistence, privacy.</div>
 
 <figure class="wide" id="f-stack">
 <svg viewBox="0 0 680 350" role="img" aria-label="OPAL sits between the upper layers and the radio. It exposes five services through service access points and runs on a minimal 802.11 envelope with Wi-Fi channel access, over either the stock Wi-Fi PHY or a custom waveform.">
 <rect class="bx dash" x="20" y="14" width="640" height="52"/>
-<text x="340" y="36" text-anchor="middle" class="it">Upper layers (out of scope)</text>
+<text x="340" y="36" text-anchor="middle" class="it">Upper layers (above OPAL)</text>
 <text x="340" y="55" text-anchor="middle" class="sm">IP adaptation · mesh routing · DTN bundle layer · applications</text>
 <g class="ln"><line x1="88" y1="66" x2="88" y2="104"/><line x1="214" y1="66" x2="214" y2="104"/><line x1="340" y1="66" x2="340" y2="104"/><line x1="466" y1="66" x2="466" y2="104"/><line x1="592" y1="66" x2="592" y2="104"/></g>
 <rect class="bx" x="20" y="104" width="640" height="150" style="stroke-width:1.4"/>
@@ -127,7 +127,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <text x="88" y="138" class="bd">NDS</text><text x="88" y="155" class="sm">neighbour</text><text x="88" y="169" class="sm">discovery</text>
 <text x="214" y="138" class="bd">UDS</text><text x="214" y="155" class="sm">unicast</text><text x="214" y="169" class="sm">data</text>
 <text x="340" y="138" class="bd">GDS</text><text x="340" y="155" class="sm">group</text><text x="340" y="169" class="sm">data</text>
-<text x="466" y="138" class="bd">APS</text><text x="466" y="155" class="sm">attribute</text><text x="466" y="169" class="sm">publication</text>
+<text x="466" y="138" class="bd">SAS</text><text x="466" y="155" class="sm">service</text><text x="466" y="169" class="sm">advertisement</text>
 <text x="592" y="138" class="bd">CRS</text><text x="592" y="155" class="sm">channel</text><text x="592" y="169" class="sm">rendezvous</text>
 </g>
 <rect class="bx" x="30" y="192" width="390" height="50"/>
@@ -150,7 +150,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <p>Opportunistic networks are made of contacts: two devices come within range, exchange what they can, and part. The value of such a network is bounded by what fits in a contact, and the contact budget is spent first on finding the peer, then on setting up a link, and only then on data. On today's radios the first two items routinely cost hundreds of milliseconds to seconds, which is often longer than the contact itself.</p>
 <p>OPAL is a link layer designed for that regime. It targets a small radio dongle plugged into a phone, an ESP32-S3 in the first implementation, so that every phone can join the network regardless of what its operating system exposes. Being powered by the phone, the dongle can afford to <em>listen continuously</em>, which removes the main reason why existing proximity protocols are slow. OPAL keeps Wi-Fi's channel access so that it shares the 2.4&nbsp;GHz band fairly with every Wi-Fi network around it, and replaces the rest of the MAC with mechanisms built for intermittent, peer-to-peer contacts.</p>
 <p>The idea that a MAC protocol can be written by its users rather than frozen in silicon is not new. Wireless MAC processors [17] showed in 2012 that off-the-shelf Wi-Fi cards could run MAC protocols composed at run time, by replacing the firmware of a commodity chipset with a programmable state machine. What has changed since is the cost of doing so. A microcontroller with a Wi-Fi radio that sends raw 802.11 frames and exposes raw I/Q now costs a few euros, and AI coding agents have made writing and iterating on firmware for undocumented radio hardware tractable for a small team. OPAL is built on these two shifts: a link layer designed from first principles for ad hoc contacts, cheap enough to plug into any phone.</p>
-<p>The scope is strictly L1/L2. OPAL delivers frames to neighbours, one or many; it does not route. Multi-hop forwarding, store-carry-forward (DTN) and an IP adaptation layer are natural clients of OPAL and are deliberately left to the layers above.</p>
+<p>The scope is strictly L1/L2. OPAL delivers frames to neighbours, one or many; it does not route. Multi-hop forwarding, store-carry-forward (DTN) and an IP adaptation layer are natural clients of OPAL and are left to the layers above; Section&nbsp;<a href="#s-host">8</a> explains how IP and applications sit on top.</p>
 
 <figure class="wide" id="f-disc">
 <svg viewBox="0 0 680 246" data-loop="7" data-poster="100" role="img" aria-label="Time for a newcomer to discover one peer: a passive channel scan finds it after about 550 ms, Wi-Fi Aware at the next discovery window after about 530 ms, OPAL after about 12 ms.">
@@ -221,7 +221,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <tr><td>Find a neighbour</td><td>Channel scan or rendezvous windows: 0.1 s to seconds</td><td>Common channel, always listening, every frame is a beacon: one frame</td></tr>
 <tr><td>Create a secure link</td><td>14 frames, ≈ 6 round trips</td><td>No frames: key derived from the beacon (0-RTT)</td></tr>
 <tr><td>Re-create it after a loss</td><td>Full setup again</td><td>Free: the link is cached state</td></tr>
-<tr><td>Reach all neighbours</td><td>Lowest-rate, unacknowledged broadcast</td><td>Attributes in beacons, rate set by the weakest intended receiver, selectable reliability</td></tr>
+<tr><td>Reach all neighbours</td><td>Lowest-rate, unacknowledged broadcast</td><td>Group frames sent once at a rate set by the weakest intended receiver, selectable reliability</td></tr>
 <tr><td>Escape a crowded channel</td><td>Re-associate elsewhere</td><td>Leased pairwise rendezvous and cluster channels</td></tr>
 <tr><td>Privacy across encounters</td><td>Random MAC, but a returning device is a stranger</td><td>Rotating identities that trusted contacts still recognise (extension)</td></tr>
 </tbody>
@@ -238,7 +238,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 
 <h2 id="s-services">Layer services</h2>
 <p>OPAL offers five services to the layer above. Each is described by its primitives, in the request / confirm / indication style of IEEE link-layer specifications. Addresses are 48-bit and bound to keys (Section&nbsp;<a href="#m-keys">5.3</a>), so an upper layer can bridge OPAL to Ethernet or IP without translation.</p>
-<div class="svc" id="svc-nds"><b>Service 1 — Neighbour Discovery (NDS).</b> Maintains the neighbour table: for each neighbour its address, public key, link-quality estimate, last-heard time, current channel or absence lease, published attributes and, with the privacy extension, whether it is a recognised contact. Target: mutual discovery within one minimum beacon interval of the newcomer when both nodes are on the social channel.
+<div class="svc" id="svc-nds"><b>Service 1 — Neighbour Discovery (NDS).</b> Maintains the neighbour table: for each neighbour its address, public key, link-quality estimate, last-heard time, current channel or absence lease, advertised services and, with the privacy extension, whether it is a recognised contact. Target: mutual discovery within one minimum beacon interval of the newcomer when both nodes are on the social channel.
 <ul>
 <li><span class="tt">OPAL-NEIGHBOUR.indication</span>(addr, event ∈ {new, updated, away, lost}, quality, contact)</li>
 <li><span class="tt">OPAL-NEIGHBOUR.query</span>() → neighbour table</li>
@@ -246,19 +246,19 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 </ul></div>
 <div class="svc" id="svc-uds"><b>Service 2 — Unicast Data (UDS).</b> Delivers a frame to one neighbour, encrypted and authenticated under the pairwise key, from the very first frame. Reliability is chosen per frame.
 <ul>
-<li><span class="tt">OPAL-UNITDATA.request</span>(dst, payload, reliability ∈ {best-effort, acknowledged}, priority)</li>
+<li><span class="tt">OPAL-UNITDATA.request</span>(dst, proto, payload, reliability ∈ {best-effort, acknowledged}, priority)</li>
 <li><span class="tt">OPAL-UNITDATA.confirm</span>(status, attempts)</li>
-<li><span class="tt">OPAL-UNITDATA.indication</span>(src, payload, quality)</li>
+<li><span class="tt">OPAL-UNITDATA.indication</span>(src, proto, payload, quality)</li>
 </ul></div>
 <div class="svc" id="svc-gds"><b>Service 3 — Group Data (GDS).</b> Delivers a frame to every neighbour in range (public) or to the members of a group sharing a group key, in a single channel access.
 <ul>
-<li><span class="tt">OPAL-GROUPDATA.request</span>(group ∈ {public, G}, payload, reliability ∈ {none, NACK, leader})</li>
-<li><span class="tt">OPAL-GROUPDATA.indication</span>(src, group, payload)</li>
+<li><span class="tt">OPAL-GROUPDATA.request</span>(group ∈ {public, G}, proto, payload, reliability ∈ {none, NACK, leader})</li>
+<li><span class="tt">OPAL-GROUPDATA.indication</span>(src, group, proto, payload)</li>
 </ul></div>
-<div class="svc" id="svc-aps"><b>Service 4 — Attribute Publication (APS).</b> Small, frequently refreshed key–value state (neighbour count, position, capabilities, offered services) that rides on beacons at no extra channel access.
+<div class="svc" id="svc-aps"><b>Service 4 — Service Advertisement (SAS).</b> Lets an application, IP or not, say what it offers in a few bytes that ride on the beacons at no extra channel access, so a neighbour knows what a node offers before exchanging any data. A service is named by the first bytes of a hash of its name, as in Wi-Fi Aware and DNS-SD.
 <ul>
-<li><span class="tt">OPAL-ATTR.publish</span>(type, value, scope ∈ {public, G}, lifetime)</li>
-<li><span class="tt">OPAL-ATTR.indication</span>(src, type, value)</li>
+<li><span class="tt">OPAL-SVC.register</span>(service id, data), <span class="tt">OPAL-SVC.withdraw</span>(service id)</li>
+<li><span class="tt">OPAL-SVC.indication</span>(src, services)</li>
 </ul></div>
 <div class="svc" id="svc-crs"><b>Service 5 — Channel Rendezvous (CRS).</b> Lets an upper layer state an intent (a bulk transfer, a long-lived group) and lets OPAL move the parties to a better channel for a bounded lease, without losing discoverability.
 <ul>
@@ -266,14 +266,15 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <li><span class="tt">OPAL-RENDEZVOUS.confirm</span>(channel, lease)</li>
 <li><span class="tt">OPAL-CHANNEL.indication</span>(state, channel, lease)</li>
 </ul></div>
-<p>Security is not a sixth service but a property of all five: unicast and group traffic are always authenticated and encrypted, and only data explicitly published with public scope travels in clear. Binding an OPAL address to a long-term identity (a person, a contact) is an upper-layer decision, made inside the encrypted link; the privacy extension (Section&nbsp;<a href="#s-priv">6</a>) gives that layer a way to recognise contacts across rotations.</p>
+<p><em>Protocol identifier.</em> Every data unit given to services 2 and 3 carries a 16-bit protocol identifier. Its values are EtherTypes, so IPv4 and IPv6 are told apart as on Ethernet, a bridge needs no table, and an application that runs directly on OPAL, in place of IP, takes a value of its own. No layer recognises its payload by its first bytes.</p>
+<p>Security is not a sixth service but a property of all five: unicast and group traffic are always authenticated and encrypted, and only public group frames and the beacons' advertisements travel in clear. Binding an OPAL address to a long-term identity (a person, a contact) is an upper-layer decision, made inside the encrypted link; the privacy extension (Section&nbsp;<a href="#s-priv">6</a>) gives that layer a way to recognise contacts across rotations.</p>
 
 <h2 id="s-mech">Mechanisms</h2>
 <h3 id="m-frame">Frame envelope and channel access</h3>
 <p>OPAL frames are 802.11 frames on the outside: a standard PHY preamble, a MAC header whose Duration field is honoured by every Wi-Fi station that decodes it, and a valid FCS. In the first implementation the envelope is a vendor-specific action frame, the same container ESP-NOW uses [5]. Channel access is plain DCF: DIFS, binary exponential backoff, NAV. A Wi-Fi station that hears an OPAL frame defers exactly as it would for any other frame, and OPAL defers to Wi-Fi in return. Without a parseable header, Wi-Fi would detect OPAL only by energy, at a threshold some 20&nbsp;dB higher than preamble detection, and coexistence would become unfair in both directions.</p>
 
 <figure class="wide" id="f-frame">
-<svg viewBox="0 0 680 222" role="img" aria-label="OPAL frame format: a standard 802.11 envelope whose payload carries the OPAL header, sender key or link key id, sequence number, attributes, ciphertext and authentication tag.">
+<svg viewBox="0 0 680 222" role="img" aria-label="OPAL frame format: a standard 802.11 envelope whose payload carries the OPAL header, sender key or link key id, sequence number, beacon TLVs or protocol identifier, ciphertext and authentication tag.">
 <text x="8" y="20" class="sm it">802.11 envelope (parsed by every Wi-Fi station)</text>
 <g class="bx"><rect x="8" y="30" width="80" height="34" class="fl"/><rect x="88" y="30" width="48" height="34"/><rect x="136" y="30" width="52" height="34" class="fl2"/><rect x="188" y="30" width="56" height="34"/><rect x="244" y="30" width="56" height="34"/><rect x="300" y="30" width="56" height="34"/><rect x="356" y="30" width="44" height="34"/><rect x="400" y="30" width="228" height="34" class="fl"/><rect x="628" y="30" width="44" height="34"/></g>
 <g text-anchor="middle" class="sm">
@@ -284,20 +285,20 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <g class="ln dot"><line x1="400" y1="86" x2="8" y2="140"/><line x1="628" y1="86" x2="656" y2="140"/></g>
 <g class="bx"><rect x="8" y="140" width="64" height="34"/><rect x="72" y="140" width="52" height="34"/><rect x="124" y="140" width="120" height="34" class="fl"/><rect x="244" y="140" width="60" height="34"/><rect x="304" y="140" width="140" height="34" class="fl"/><rect x="444" y="140" width="140" height="34" class="fl2"/><rect x="584" y="140" width="72" height="34"/></g>
 <g text-anchor="middle" class="sm">
-<text x="40" y="161">ver · type</text><text x="98" y="161">flags · prio</text><text x="184" y="161">key / link id</text><text x="274" y="161">seq</text><text x="374" y="161">TLV attributes</text><text x="514" y="161">ciphertext</text><text x="620" y="161">AEAD tag</text>
+<text x="40" y="161">ver · type</text><text x="98" y="161">flags · prio</text><text x="184" y="161">key / link id</text><text x="274" y="161">seq</text><text x="374" y="161">TLVs / proto</text><text x="514" y="161">ciphertext</text><text x="620" y="161">AEAD tag</text>
 <text x="40" y="190">1</text><text x="98" y="190">2</text><text x="184" y="190">32 (beacon) · 4 (data)</text><text x="274" y="190">4</text><text x="374" y="190">var., clear</text><text x="514" y="190">var.</text><text x="620" y="190">8–16</text>
 </g>
 <text x="8" y="214" class="sm it">field sizes in bytes; indicative</text>
 </svg>
-<figcaption>Indicative frame format. The outer envelope is ordinary 802.11, so every Wi-Fi station sets its NAV from the Duration field. Inside, a beacon carries the sender's full 32-byte public key and a random priority byte; data frames carry a 4-byte identifier specific to the link (Section&nbsp;5.3). Public attributes travel in clear; everything else is ciphertext.</figcaption>
+<figcaption>Indicative frame format. The outer envelope is ordinary 802.11, so every Wi-Fi station sets its NAV from the Duration field. Inside, a beacon carries the sender's full 32-byte public key and a random priority byte; data frames carry a 4-byte identifier specific to the link (Section&nbsp;5.3). Beacon TLVs (advertised services, presence) travel in clear; everything else is ciphertext.</figcaption>
 </figure>
 
 <h3 id="m-disc">Discovery</h3>
 <p>Discovery rests on four rules.</p>
 <div class="env"><b>Rendezvous on one social channel.</b> All nodes listen on a common channel (channel 6 by default) whenever they are not on a lease elsewhere. Two nodes in range therefore never need to search for each other.</div>
-<div class="env"><b>Every frame is a beacon.</b> Every OPAL frame identifies its sender (full key or link identifier) and carries its attribute-set version. Overhearing any frame, data or control, is a discovery; there is no separate discovery phase.</div>
+<div class="env"><b>Every frame is a beacon.</b> Every OPAL frame identifies its sender (full key or link identifier) and carries its services version. Overhearing any frame, data or control, is a discovery; there is no separate discovery phase.</div>
 <div class="env"><b>The newcomer speaks first, and is answered at once.</b> A node whose neighbourhood has just changed (boot, arrival, return from another channel) resets its beacon timer to \(I_{\min}\). A node that hears an unknown sender replies with its own beacon after a short random delay, so that mutual discovery completes in two frames, as in Figure&nbsp;<a href="#f-trickle">5</a>.</div>
-<div class="env"><b>Trickle governs the steady state.</b> Beacon intervals follow Trickle [1]: the interval doubles from \(I_{\min}\) up to \(I_{\max}\) while the neighbourhood is stable, and a node suppresses its beacon when it has already heard \(k\) consistent ones in the current interval. Suppression makes the beacon load grow sublinearly with density. Following Whisper [14], the neighbourhood is <em>inconsistent</em> only when the neighbour set differs from the previous interval by more than \(\Delta\) nodes, or when an attribute version changes; one node flickering at the edge of range then does not keep every timer at \(I_{\min}\).</div>
+<div class="env"><b>Trickle governs the steady state.</b> Beacon intervals follow Trickle [1]: the interval doubles from \(I_{\min}\) up to \(I_{\max}\) while the neighbourhood is stable, and a node suppresses its beacon when it has already heard \(k\) consistent ones in the current interval. Suppression makes the beacon load grow sublinearly with density. Following Whisper [14], the neighbourhood is <em>inconsistent</em> only when the neighbour set differs from the previous interval by more than \(\Delta\) nodes, or when a neighbour's services version changes; one node flickering at the edge of range then does not keep every timer at \(I_{\min}\).</div>
 
 <figure class="wide" id="f-trickle">
 <svg viewBox="0 0 680 262" data-loop="8" data-poster="100" role="img" aria-label="Node A beacons rarely while its neighbourhood is stable. Node B arrives and beacons at once; A replies within a few milliseconds; both then beacon at the minimum interval and back off by doubling.">
@@ -337,7 +338,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 
 <p>The cost of beaconing is easy to bound. An OFDM frame at 6&nbsp;Mb/s with an \(L\)-byte MPDU occupies</p>
 <div class="eq">$$T_{6} = 20\,\mu\text{s} + 4\,\mu\text{s}\left\lceil \frac{22 + 8L}{24} \right\rceil,$$</div>
-<p class="noind">so an 88-byte beacon (24-byte header, 32-byte key, a few attributes, FCS) takes 144&nbsp;µs, against 896&nbsp;µs at 1&nbsp;Mb/s DSSS with a long preamble. Table&nbsp;<a href="#t-air">2</a> gives the load before suppression; DIFS and backoff add roughly 0.1&nbsp;ms per access.</p>
+<p class="noind">so an 88-byte beacon (24-byte header, 32-byte key, a few TLVs, FCS) takes 144&nbsp;µs, against 896&nbsp;µs at 1&nbsp;Mb/s DSSS with a long preamble. Table&nbsp;<a href="#t-air">2</a> gives the load before suppression; DIFS and backoff add roughly 0.1&nbsp;ms per access.</p>
 <div class="tw" id="t-air">
 <table>
 <caption>Airtime of an 88-byte beacon every 100 ms, without suppression.</caption>
@@ -361,8 +362,8 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <p class="noind">which both ends compute and look up in a table. Because it is derived from the pairwise key, as Whisper's private encounter tokens are [14], the identifier differs for every neighbour: an observer cannot tell that frames sent to two different neighbours come from the same node. The link is the tuple \((K_{AB}, \mathrm{seq}_{\to}, \mathrm{seq}_{\leftarrow})\) cached by address: creating it costs no frame, and re-meeting the peer resumes it.</p>
 <p>The construction is purely static–static, the <em>ss</em> pattern of the Noise framework [8], and its limits must be stated. In the core protocol a node's key is long-lived, so its beacons identify it over time, and compromise of \(s_A\) exposes past traffic. Both are addressed by the privacy extension of Section&nbsp;<a href="#s-priv">6</a>. Finally, the key authenticates an address, not a person: identity binding happens above OPAL, inside the encrypted link.</p>
 
-<h3 id="m-group">Group data and attributes</h3>
-<p><em>Attributes.</em> Small public or group-scoped state rides on beacons as TLVs. Each beacon carries an attribute-set version; a receiver that sees a new version takes the full set from the next beacon, or asks for it. A version change is an inconsistency in Trickle's sense, so changes propagate fast and stable state costs almost nothing.</p>
+<h3 id="m-group">Group data and service advertisement</h3>
+<p><em>Advertised services.</em> Each registered service rides on beacons as a TLV: its identifier and a few bytes of data, such as a display name or a port. Each beacon carries a services version; a receiver that sees a new version takes the full set from the next beacon, or asks for it. A version change is an inconsistency in Trickle's sense, so changes propagate fast and stable state costs almost nothing.</p>
 <p><em>Group frames.</em> A group frame is sent once and received by every neighbour in range. Public frames are in clear, optionally signed; group frames are encrypted under a group key \(K_G\) whose distribution is an upper-layer matter. Because OPAL knows the link quality of every neighbour, the sender picks the highest rate that the weakest <em>intended</em> receiver can decode, instead of the lowest basic rate. Reliability is chosen per frame among three levels: none, for periodic state that refreshes itself; NACK, where receivers report only what is missing; and leader-based, where one designated receiver acknowledges, as in 802.11aa [9].</p>
 <p><em>Multi-recipient frames</em> (extension). A single frame carries several segments \(\langle \mathrm{lid}_i, \ell_i, \mathrm{AEAD}_{K_{A,i}}(m_i)\rangle\), each for a different neighbour under its own pairwise key. Small messages to \(N\) neighbours then cost one channel access instead of \(N\). Segments are not acknowledged by hardware; a receiver acknowledges in its next frame to the sender. A node without the extension skips segments whose identifier it does not know.</p>
 
@@ -371,7 +372,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <div class="env"><b>Migration rule.</b> A transfer of expected airtime \(T_x\) is moved off the social channel when</div>
 <div class="eq">$$T_x > \theta_T \quad\lor\quad \rho_6 > \theta_\rho,$$</div>
 <p class="noind">where \(\rho_6\) is the measured busy ratio of the social channel. Proposed defaults are \(\theta_T = 50\)&nbsp;ms and \(\theta_\rho = 30\%\); the specification fixes the rendezvous protocol and leaves the thresholds to implementations.</p>
-<div class="env"><b>Shared channel sensing.</b> Measuring another channel means leaving the social one. Each node therefore samples a single other channel, briefly and rarely, and publishes a channel-quality vector as an attribute. The neighbourhood collectively keeps a fresh occupancy map of all channels while every node stays almost entirely on the social channel.</div>
+<div class="env"><b>Shared channel sensing.</b> Measuring another channel means leaving the social one. Each node therefore samples a single other channel, briefly and rarely, and advertises a channel-quality vector in its beacons. The neighbourhood collectively keeps a fresh occupancy map of all channels while every node stays almost entirely on the social channel.</div>
 <div class="env"><b>Tie-breaking.</b> As in Whisper [14], every beacon carries a random <em>priority</em> byte, redrawn periodically. When two nodes could take the same initiative at once (proposing a rendezvous, standing as ambassador), the higher priority acts and the other waits; equal values fall back to the address.</div>
 <div class="env"><b>Pairwise rendezvous.</b> A bulk transfer between two nodes proceeds as follows.</div>
 <ol class="steps">
@@ -484,6 +485,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <p>The extension needs no negotiation. A node without it sees an extended node as a new neighbour at each epoch, derives a fresh link from one beacon and ignores the tag. An extended node talking to a node without the extension simply finds a key that never rotates. Two extended contacts recognise each other across every epoch. The only global parameters are \(T_0\) and \(T_{\mathrm{step}}\), which must be common to all nodes that want to rotate together.</p>
 
 <h2 id="s-modules">Extensions summary</h2>
+<p>Table&nbsp;<a href="#t-mod">3</a> sums up the three extensions. Each is optional and interoperates with nodes that lack it, so a minimal implementation can start without any of them.</p>
 <div class="tw wide" id="t-mod">
 <table>
 <caption>Extensions. Each one interoperates with nodes that lack it.</caption>
@@ -496,8 +498,16 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 </table>
 </div>
 
+<h2 id="s-host">Above the link: host, IP and applications</h2>
+<p>OPAL is a link layer, but it is only useful if ordinary software can use it. Five decisions shape what sits above it; the <a href="technical.html">technical paper</a> describes how each is implemented.</p>
+<div class="env"><b>A controller and a host.</b> Everything from the link layer down runs on the dongle; the phone or PC runs everything above. Between them, a binary host–controller interface carries exactly the service primitives of Section&nbsp;<a href="#s-services">4</a>, plus firmware update, as Bluetooth's HCI does. The timing-critical part stays on the radio, and the host needs no kernel driver, only a serial port, which every operating system, Android included, already has.</div>
+<div class="env"><b>IP over OPAL, not applications over OPAL.</b> With a protocol identifier in every frame, IP runs over OPAL as over Ethernet, and every existing program (a shell, a file copy, a chat) works unmodified across the mesh. Applications may still sit directly on the link layer under their own identifier, but the default path is a socket.</div>
+<div class="env"><b>Addresses from keys, resolution from discovery.</b> A node's IPv6 and IPv4 addresses are derived from its public key, not from its link address, and a neighbour's addresses are computed from the key in its beacons. Nothing of ARP or IPv6 Neighbor Discovery goes on the air, a source address can be checked against the key that authenticated the frame, and with the privacy extension a key rotation is simply an address change.</div>
+<div class="env"><b>Data on sockets, link events on a control channel.</b> Who is around, what they advertise and when they leave are not IP concepts, and hiding them would waste OPAL's strongest feature. As Wi-Fi splits sockets from <span class="tt">nl80211</span>, applications use sockets for data and a separate control channel, the host interface itself, multiplexed by the host, for discovery and services.</div>
+<div class="env"><b>One host agent per dongle; tuning and updates in the controller.</b> Each dongle becomes one network interface managed by its own process, started when it is plugged in, so two radios are two interfaces. Radio parameters are settings stored on the dongle and changed at run time, and its firmware is updated from the host, with a fall-back to the previous image if the new one fails.</div>
+
 <h2 id="s-impl">Implementation path</h2>
-<p><em>Version 1: stock PHY.</em> The first implementation runs on an ESP32-S3, chosen because it combines raw 802.11 transmission and promiscuous reception, native USB OTG, and a documented path to raw I/Q. OPAL frames are vendor-specific action frames, so carrier sense, backoff and hardware ACKs are performed by the Wi-Fi hardware. The dongle presents itself to the phone over USB, with a data interface (CDC-NCM) and a control interface for the discovery, attribute and rendezvous services. The channel switch time of the target must be measured; it enters directly into \(\theta_T\).</p>
+<p><em>Version 1: stock PHY.</em> The first implementation runs on an ESP32-S3, chosen because it combines raw 802.11 transmission and promiscuous reception, native USB OTG, and a documented path to raw I/Q. OPAL frames are vendor-specific action frames, so carrier sense, backoff and hardware ACKs are performed by the Wi-Fi hardware. The dongle presents itself over USB as a serial port carrying the host–controller interface of Section&nbsp;<a href="#s-host">8</a>. The channel switch time of the target must be measured; it enters directly into \(\theta_T\).</p>
 <p><em>Version 2: custom L1.</em> A waveform designed for ad hoc contacts, for instance narrowband and robust for range, is first prototyped on a PC software-defined radio and then played from the ESP32-S3's radio as raw I/Q samples, building on esp-sdr. To keep Wi-Fi stations deferring to a waveform they cannot decode, each burst is preceded by a standard CTS-to-self whose Duration covers the burst. Since this frame is fixed, it can be stored as precomputed I/Q.</p>
 <p><em>Regulation.</em> The 2.4&nbsp;GHz band is licence-exempt. In Europe, ETSI EN 300 328 [13] limits output to 20&nbsp;dBm EIRP and requires adaptive equipment to listen before talking, which CSMA/CA satisfies. A custom L1 must additionally be checked for out-of-band emissions.</p>
 
@@ -509,8 +519,9 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <li>Ambassador election and rotation period, and the visit target \(L^\star\).</li>
 <li>Calibration of \(\theta_T\) and \(\theta_\rho\) on real hardware, including channel switch time.</li>
 <li>Epoch length \(T_{\mathrm{step}}\), clock tolerance at epoch boundaries, and the length of the boundary silence.</li>
-<li>Exact frame format, maximum payload, and the encoding of attributes and capability flags.</li>
-<li>Whether an IP adaptation layer, in the spirit of 6LoWPAN over 802.15.4, should be specified alongside OPAL or left to implementers.</li>
+<li>Capability flags and the negotiation of optional extensions between versions.</li>
+<li>IPv4 addresses take 24 bits of a hash and can collide in a large neighbourhood; whether IPv4 should remain at all, or IPv6 alone be specified.</li>
+<li>Whether the host interface should be standardised alongside OPAL, as Bluetooth's HCI is, so dongles from different vendors serve the same host software.</li>
 </ol>
 
 
@@ -604,7 +615,7 @@ const animate = () => {
       const body = Object.keys(fr).map(Number).sort((x, y) => x - y)
         .map(p => `${p}%{${Object.entries(fr[p]).map(([k, v]) => `${k}:${v}`).join(';')}}`).join('');
       sheet.push(`@keyframes ${name}{${body}}`);
-      el.style.animation = reduce ? `${name} ${L}s linear ${-poster / 100 * L}s infinite paused` : `${name} ${L}s linear infinite`;
+      el.style.animation = reduce ? `${name} ${L}s linear ${-Math.min(poster, 99.9) / 100 * L}s infinite paused` : `${name} ${L}s linear infinite`;
     }
   }
   const st = document.createElement('style');
@@ -638,7 +649,7 @@ const paginate = () => {
     no++;
     page = document.createElement('section');
     page.className = 'page';
-    page.innerHTML = `<div class="hdr">${no > 1 ? '<i>OPAL: an opportunistic ad-hoc link layer</i><span>Draft v0.1</span>' : ''}</div><div class="top"></div><div class="cols"><div class="col"></div><div class="col"></div></div><div class="ftr">${no}</div>`;
+    page.innerHTML = `<div class="hdr">${no > 1 ? '<i>OPAL: an opportunistic ad-hoc link layer</i><span>Draft v0.2</span>' : ''}</div><div class="top"></div><div class="cols"><div class="col"></div><div class="col"></div></div><div class="ftr">${no}</div>`;
     book.appendChild(page);
     cols = [...page.querySelectorAll('.col')];
     ci = 0;

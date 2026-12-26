@@ -1,0 +1,10 @@
+[package]
+name = "opal-hci"
+version = "0.2.0"
+edition = "2024"
+description = "OPAL HCI host library: packets, framing, controller client, IP address derivation (docs/hci.md)"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+serialport = { version = "4.10.1", default-features = false }
+sha2 = "0.11.3"

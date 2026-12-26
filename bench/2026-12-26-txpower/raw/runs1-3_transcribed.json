@@ -1,0 +1,28 @@
+{
+  "note": "Runs 1 to 3 were printed to the console by tools/opal_hci.py test and not saved to a file; the numbers below are copied from that output (same session, 2026-12-26). Fields as in the saved runs; ms are medians.",
+  "runs": [
+    {"run": 1, "time": "17:47", "tx": "2A94", "rx": "2ABC", "tx_power_dbm": 20, "placement": "side by side, a few cm", "firmware": "aeabc3d-dirty, power from Kconfig (no runtime settings yet), boards freshly flashed",
+     "rssi_dbm": -55,
+     "unicast_86dd_100": {"delivered": 50, "sent": 50, "confirmed": 49, "ms_median": 4.79, "ms_p90": 8.74},
+     "unicast_86dd_1440": {"delivered": 0, "sent": 50, "confirmed": 0, "ms_median": null},
+     "unicast_88b5_1440": {"delivered": 1, "sent": 50, "confirmed": 1, "ms_median": 75.65},
+     "group_0800_100": {"delivered": 18, "sent": 50, "ms_median": 2.05},
+     "group_0800_1440": {"delivered": 3, "sent": 50, "ms_median": 8.09},
+     "counters": {"tx_side": {"tx beacon": 165, "tx data": 90, "tx group": 100, "tx fail": 40, "rx beacon": 100},
+                  "rx_side": {"tx beacon": 146, "rx beacon": 80, "rx data": 51, "rx group": 21, "rx bad": 0, "rx auth fail": 0}}},
+    {"run": 2, "time": "17:52", "tx": "2A94", "rx": "2ABC", "tx_power_dbm": 10, "placement": "side by side, a few cm", "firmware": "same, rebuilt with CONFIG_OPAL_TX_POWER_DBM=10",
+     "rssi_dbm": -72,
+     "unicast_86dd_100": {"delivered": 50, "sent": 50, "confirmed": 50, "ms_median": 4.05, "ms_p90": 6.75},
+     "unicast_86dd_1440": {"delivered": 47, "sent": 50, "confirmed": 47, "ms_median": 21.63, "ms_p90": 64.0},
+     "unicast_88b5_1440": {"delivered": 50, "sent": 50, "confirmed": 49, "ms_median": 22.98, "ms_p90": 44.66},
+     "group_0800_100": {"delivered": 39, "sent": 50, "ms_median": 2.2},
+     "group_0800_1440": {"delivered": 3, "sent": 50, "ms_median": 8.17}},
+    {"run": 3, "time": "17:58", "tx": "2A94", "rx": "2ABC", "tx_power_dbm": 10, "placement": "about 1 m apart", "firmware": "same as run 2",
+     "rssi_dbm": -75,
+     "unicast_86dd_100": {"delivered": 50, "sent": 50, "confirmed": 50, "ms_median": 3.7, "ms_p90": 4.31},
+     "unicast_86dd_1440": {"delivered": 50, "sent": 50, "confirmed": 50, "ms_median": 13.55, "ms_p90": 20.23},
+     "unicast_88b5_1440": {"delivered": 50, "sent": 50, "confirmed": 50, "ms_median": 13.42, "ms_p90": 18.0},
+     "group_0800_100": {"delivered": 48, "sent": 50, "ms_median": 1.94, "ms_p90": 2.75},
+     "group_0800_1440": {"delivered": 21, "sent": 50, "ms_median": 7.92, "ms_p90": 8.76}}
+  ]
+}

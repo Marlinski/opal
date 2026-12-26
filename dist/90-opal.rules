@@ -1,0 +1,5 @@
+# OPAL dongles: start one opald per dongle when it is plugged in; systemd stops it when it goes away.
+# Every ESP32-S3/C6 USB-Serial-JTAG port has these IDs, so opald first asks the board (HCI INFO) and
+# exits quietly if it does not speak OPAL.
+SUBSYSTEM=="tty", KERNEL=="ttyACM*", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="1001", \
+  TAG+="systemd", ENV{SYSTEMD_WANTS}+="opald@%k.service"

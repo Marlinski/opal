@@ -1,5 +1,9 @@
 # OPAL v1: implementation notes
 
+> Historical: this describes the first version (22 December 2026), before the protocol identifier,
+> service advertisement and the binary HCI. The current implementation is described in the
+> [technical paper](technical.html), the host interface in [hci.md](hci.md).
+
 This describes the first implementation: what it runs on, how it maps onto the design of the yellow
 paper, the wire format, where it departs from the paper, and what was measured.
 
