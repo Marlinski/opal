@@ -42,6 +42,11 @@ typedef struct {
     char contact_name[OPAL_NAME_LEN];
     char last_new_contact[OPAL_NAME_LEN]; /* contact name on the last NEW event, "" if none */
     opal_addr_t last_new_addr;
+    int group_mesh[OPAL_MAX_MESHES + 1]; /* keyed group frames received, per mesh slot */
+    int links_calls[OPAL_MAX_MESHES + 1]; /* links callback, per scope (0: query answers) */
+    int links_n;                          /* size of the last report (-1: refused) */
+    opal_addr_t links_from;
+    opal_link_t links[OPAL_REPORT_MAX];
 
     /* sniffer: last DATA frame this node sent */
     uint8_t last_data[OPAL_MAX_FRAME];

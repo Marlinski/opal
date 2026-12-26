@@ -150,18 +150,28 @@ static void cb_confirm(void *c, uint32_t h, bool ok)
         n->confirm_fail++;
 }
 
-static void cb_group(void *c, const opal_addr_t *src, bool pub, uint16_t proto, const uint8_t *d, size_t len,
+static void cb_group(void *c, const opal_addr_t *src, int scope, uint16_t proto, const uint8_t *d, size_t len,
                      int8_t rssi)
 {
     (void)src;
     (void)rssi;
     sim_node_t *n = c;
     n->last_group_proto = proto;
-    if (pub)
+    if (scope == 0)
         n->group_pub++;
     else
         n->group_priv++;
+    if (scope >= 0 && scope <= OPAL_MAX_MESHES) n->group_mesh[scope]++;
     snprintf(n->last_group, sizeof n->last_group, "%.*s", (int)len, (const char *)d);
+}
+
+static void cb_links(void *c, const opal_addr_t *from, int scope, const opal_link_t *l, int nl)
+{
+    sim_node_t *n = c;
+    if (scope >= 0 && scope <= OPAL_MAX_MESHES) n->links_calls[scope]++;
+    n->links_n = nl;
+    n->links_from = *from;
+    for (int i = 0; i < nl && i < OPAL_REPORT_MAX; i++) n->links[i] = l[i];
 }
 
 static void cb_svc(void *c, const opal_addr_t *src, const opal_svc_t *s, int ns)
@@ -196,7 +206,7 @@ static void create(int i)
 {
     sim_node_t *n = &sim_nodes[i];
     opal_port_t port = {n, p_now, p_random, p_tx, p_set_channel, p_set_address, p_load, p_store};
-    opal_callbacks_t cb = {n, cb_nbr, cb_rx, cb_confirm, cb_group, cb_svc, cb_chan, cb_contact};
+    opal_callbacks_t cb = {n, cb_nbr, cb_rx, cb_confirm, cb_group, cb_svc, cb_chan, cb_contact, cb_links};
     n->o = opal_create(&n->cfg, &port, &cb);
 }
 

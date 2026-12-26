@@ -35,6 +35,10 @@
 #define TLV_RECOG 3 /* [tag, 8] */
 #define TLV_EPOCH 4 /* [epoch, 4] */
 #define TLV_SEEN 5  /* [Bloom filter of the neighbours heard, 16] */
+#define TLV_BCNT 6  /* [beacon counter, 2]: gaps are missed beacons (link quality) */
+#define TLV_MESH 7  /* [mesh id, 4][proof, 4]: membership, proof = HMAC(K_mesh, "opal-mesh" | pub | seq) */
+#define TLV_MREP 8  /* [mesh id, 4][CCM(K_mesh, link report)][tag, 8]: periodic report to a mesh */
+#define LINK_LEN 10 /* a link in a report: [addr, 6][rssi][ratio %][age, 2, in 100 ms] */
 #define SEEN_BITS 128
 
 /* first plaintext byte of a DATA frame */
@@ -44,6 +48,8 @@
 #define IN_RDV_NAK 3
 #define IN_RDV_END 4
 #define IN_CONTACT 5 /* [R, 32][name, 16] */
+#define IN_NBR_REQ 6 /* link query */
+#define IN_NBR_REP 7 /* [status: 0 ok, 1 refused][count][links] */
 
 static const uint8_t BCAST[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 
@@ -71,7 +77,16 @@ typedef struct {
     uint32_t away_until;
     int contact;
     uint8_t fails; /* consecutive unacknowledged unicasts */
+    uint8_t meshes;   /* meshes it proved membership of, bit k-1 = slot k */
+    uint16_t bcnt;    /* last beacon counter heard */
+    bool bcnt_init;
+    uint16_t ratio_q; /* beacon reception ratio, 0..65535, EWMA */
 } nbr_t;
+
+typedef struct {
+    bool used;
+    uint8_t key[16], id[4];
+} mesh_t;
 
 typedef struct {
     bool used;
@@ -122,8 +137,10 @@ struct opal {
     int nsvcs;
     uint16_t svc_ver;
 
-    bool gkey_set;
-    uint8_t gkey[16], gid[4];
+    mesh_t mesh[OPAL_MAX_MESHES];
+    uint16_t bcnt;
+    uint8_t report_policy;
+    uint32_t report_period_ms, next_report;
 
     /* rendezvous */
     int rdv_state;
@@ -406,6 +423,8 @@ static nbr_t *find_nbr(opal_t *o, const uint8_t *addr)
     return NULL;
 }
 
+static uint8_t ratio_pct(const nbr_t *n);
+
 static void fill_info(opal_t *o, nbr_t *n, opal_nbr_info_t *i)
 {
     uint32_t now = now_ms(o);
@@ -421,6 +440,8 @@ static void fill_info(opal_t *o, nbr_t *n, opal_nbr_info_t *i)
     i->away_remaining_ms = n->away && !reached(now, n->away_until) ? n->away_until - now : 0;
     i->contact = n->contact;
     i->contact_name = n->contact >= 0 && n->contact < o->ncontacts ? o->contacts[n->contact].name : NULL;
+    i->ratio = n->bcnt_init ? ratio_pct(n) : 0;
+    i->meshes = n->meshes;
 }
 
 static void emit_nbr(opal_t *o, nbr_t *n, opal_nbr_event_t ev)
@@ -465,6 +486,110 @@ static void replay_update(nbr_t *n, uint32_t seq)
     } else {
         n->rx_win |= 1ull << (uint32_t)(-d);
     }
+}
+
+/* ---- link reports and meshes ------------------------------------------------ */
+
+static uint8_t ratio_pct(const nbr_t *n)
+{
+    return (uint8_t)(((uint32_t)n->ratio_q * 100 + 32767) / 65535);
+}
+
+/* Beacon counter of a neighbour: each gap is a beacon we missed. EWMA with weight 1/8. */
+static void ratio_update(nbr_t *n, uint16_t cnt)
+{
+    if (!n->bcnt_init) {
+        n->bcnt_init = true;
+        n->bcnt = cnt;
+        n->ratio_q = 65535;
+        return;
+    }
+    uint16_t gap = (uint16_t)(cnt - n->bcnt);
+    if (gap == 0) return;
+    n->bcnt = cnt;
+    if (gap > 1000) return; /* it restarted */
+    for (unsigned m = 1; m < gap && m < 64; m++) n->ratio_q -= n->ratio_q >> 3;
+    n->ratio_q += (65535 - n->ratio_q) >> 3;
+}
+
+static int link_table(opal_t *o, opal_link_t *out, int max)
+{
+    uint32_t now = now_ms(o);
+    int k = 0;
+    for (int i = 0; i < OPAL_MAX_NEIGHBOURS && k < max; i++) {
+        nbr_t *n = &o->nbr[i];
+        if (!n->used) continue;
+        out[k].addr = n->addr;
+        out[k].rssi = n->rssi;
+        out[k].ratio = ratio_pct(n);
+        out[k].age_ms = now - n->last_heard;
+        k++;
+    }
+    return k;
+}
+
+static size_t links_encode(const opal_link_t *l, int n, uint8_t *p)
+{
+    p[0] = (uint8_t)n;
+    size_t k = 1;
+    for (int i = 0; i < n; i++, k += LINK_LEN) {
+        uint32_t a = l[i].age_ms / 100;
+        if (a > 0xffff) a = 0xffff;
+        memcpy(p + k, l[i].addr.b, 6);
+        p[k + 6] = (uint8_t)l[i].rssi;
+        p[k + 7] = l[i].ratio;
+        p[k + 8] = a >> 8;
+        p[k + 9] = a & 0xff;
+    }
+    return k;
+}
+
+static int links_decode(const uint8_t *p, size_t len, opal_link_t *out, int max)
+{
+    if (len < 1) return -1;
+    int n = p[0];
+    if (n > max || 1 + (size_t)n * LINK_LEN > len) return -1;
+    for (int i = 0; i < n; i++) {
+        const uint8_t *e = p + 1 + i * LINK_LEN;
+        memcpy(out[i].addr.b, e, 6);
+        out[i].rssi = (int8_t)e[6];
+        out[i].ratio = e[7];
+        out[i].age_ms = (uint32_t)(e[8] << 8 | e[9]) * 100;
+    }
+    return n;
+}
+
+static void mesh_proof(const mesh_t *m, const uint8_t pub[32], uint32_t seq, uint8_t out[4])
+{
+    uint8_t s[4], h[32];
+    put32(s, seq);
+    uint8_t msg[9 + 32 + 4];
+    memcpy(msg, "opal-mesh", 9);
+    memcpy(msg + 9, pub, 32);
+    memcpy(msg + 41, s, 4);
+    oc_hmac_sha256(h, m->key, 16, msg, sizeof msg);
+    memcpy(out, h, 4);
+}
+
+static int mesh_by_id(opal_t *o, const uint8_t id[4])
+{
+    for (int i = 0; i < OPAL_MAX_MESHES; i++)
+        if (o->mesh[i].used && memcmp(o->mesh[i].id, id, 4) == 0) return i;
+    return -1;
+}
+
+/* Meshes with at least one proven member in range (not away): bit k-1 = slot k. */
+static uint8_t meshes_present(opal_t *o)
+{
+    uint8_t m = 0;
+    for (int i = 0; i < OPAL_MAX_NEIGHBOURS; i++)
+        if (o->nbr[i].used && !o->nbr[i].away) m |= o->nbr[i].meshes;
+    return m;
+}
+
+static bool report_due(opal_t *o)
+{
+    return o->report_period_ms && reached(now_ms(o), o->next_report) && meshes_present(o);
 }
 
 /* ---- transmit ------------------------------------------------------------- */
@@ -526,7 +651,8 @@ static int send_beacon(opal_t *o, uint8_t away_ch, uint32_t away_ms, uint32_t *t
     size_t n = HDR_LEN;
     memcpy(p + n, o->pub, 32);
     n += 32;
-    put32(p + n, next_seq(o));
+    uint32_t seq = next_seq(o);
+    put32(p + n, seq);
     n += 4;
     p[n++] = o->svc_ver >> 8;
     p[n++] = o->svc_ver & 0xff;
@@ -555,6 +681,44 @@ static int send_beacon(opal_t *o, uint8_t away_ch, uint32_t away_ms, uint32_t *t
         for (int i = 0; i < OPAL_MAX_NEIGHBOURS; i++)
             if (o->nbr[i].used) seen_add(p + n, o->nbr[i].addr.b);
         n += 16;
+    }
+    p[n++] = TLV_BCNT;
+    p[n++] = 2;
+    o->bcnt++;
+    p[n++] = o->bcnt >> 8;
+    p[n++] = o->bcnt & 0xff;
+    for (int i = 0; i < OPAL_MAX_MESHES; i++) {
+        if (!o->mesh[i].used) continue;
+        p[n++] = TLV_MESH;
+        p[n++] = 8;
+        memcpy(p + n, o->mesh[i].id, 4);
+        mesh_proof(&o->mesh[i], o->pub, seq, p + n + 4);
+        n += 8;
+    }
+    if (report_due(o)) {
+        /* our link table, encrypted to each mesh that has another member in range */
+        opal_link_t l[OPAL_REPORT_BEACON];
+        int nl = link_table(o, l, OPAL_REPORT_BEACON);
+        uint8_t pt[1 + OPAL_REPORT_BEACON * LINK_LEN];
+        size_t pl = links_encode(l, nl, pt);
+        uint8_t present = meshes_present(o);
+        for (int i = 0; i < OPAL_MAX_MESHES; i++) {
+            if (!o->mesh[i].used || !(present & (1u << i))) continue;
+            if (n + 2 + 4 + pl + TAG_LEN > OPAL_MAX_FRAME - OPAL_SVC_BUDGET) break;
+            uint8_t nonce[13] = {0};
+            memcpy(nonce, o->addr.b, 6);
+            put32(nonce + 6, seq);
+            nonce[10] = 'M';
+            p[n++] = TLV_MREP;
+            p[n++] = (uint8_t)(4 + pl + TAG_LEN);
+            memcpy(p + n, o->mesh[i].id, 4);
+            if (oc_ccm_encrypt(o->mesh[i].key, nonce, o->pub, 32, pt, pl, p + n + 4)) {
+                n -= 2;
+                continue;
+            }
+            n += 4 + pl + TAG_LEN;
+        }
+        o->next_report = now_ms(o) + o->report_period_ms;
     }
     for (int i = 0; i < o->nsvcs; i++) {
         p[n++] = TLV_SVC;
@@ -775,7 +939,10 @@ static void rx_beacon(opal_t *o, const uint8_t *src, const uint8_t *f, size_t le
         return;
     }
     uint16_t aver = (uint16_t)(f[HDR_LEN + 36] << 8 | f[HDR_LEN + 37]);
-    const uint8_t *away = NULL, *recog = NULL, *epoch = NULL, *seen = NULL;
+    const uint8_t *away = NULL, *recog = NULL, *epoch = NULL, *seen = NULL, *bcnt = NULL;
+    const uint8_t *mtlv[OPAL_MAX_MESHES * 2], *rtlv[OPAL_MAX_MESHES];
+    uint8_t rlen[OPAL_MAX_MESHES];
+    int nm = 0, nr = 0;
     opal_svc_t svcs[OPAL_MAX_SERVICES];
     int nsvc = 0;
     for (size_t i = BEACON_FIXED; i + 2 <= len;) {
@@ -789,6 +956,12 @@ static void rx_beacon(opal_t *o, const uint8_t *src, const uint8_t *f, size_t le
         if (t == TLV_RECOG && l == 8) recog = v;
         if (t == TLV_EPOCH && l == 4) epoch = v;
         if (t == TLV_SEEN && l == 16) seen = v;
+        if (t == TLV_BCNT && l == 2) bcnt = v;
+        if (t == TLV_MESH && l == 8 && nm < OPAL_MAX_MESHES * 2) mtlv[nm++] = v;
+        if (t == TLV_MREP && l >= 4 + 1 + TAG_LEN && nr < OPAL_MAX_MESHES) {
+            rlen[nr] = l;
+            rtlv[nr++] = v;
+        }
         if (t == TLV_SVC && l >= 4 && l - 4 <= OPAL_SVC_MAX_LEN && nsvc < OPAL_MAX_SERVICES) {
             svcs[nsvc].id = get32(v);
             svcs[nsvc].len = l - 4;
@@ -827,6 +1000,35 @@ static void rx_beacon(opal_t *o, const uint8_t *src, const uint8_t *f, size_t le
     n->prio = f[4];
     n->rssi = rssi;
     n->last_heard = now;
+    if (bcnt) ratio_update(n, (uint16_t)(bcnt[0] << 8 | bcnt[1]));
+    /* mesh membership: only a holder of the key can produce the proof, bound to this key and frame */
+    uint32_t bseq = get32(f + HDR_LEN + 32);
+    uint8_t meshes = 0;
+    for (int i = 0; i < nm; i++) {
+        int m = mesh_by_id(o, mtlv[i]);
+        if (m < 0) continue;
+        uint8_t pr[4];
+        mesh_proof(&o->mesh[m], pub, bseq, pr);
+        if (memcmp(pr, mtlv[i] + 4, 4) == 0) meshes |= 1u << m;
+    }
+    n->meshes = meshes;
+    for (int i = 0; i < nr; i++) {
+        int m = mesh_by_id(o, rtlv[i]);
+        if (m < 0 || !(meshes & (1u << m))) continue;
+        uint8_t nonce[13] = {0}, pt[1 + OPAL_REPORT_BEACON * LINK_LEN];
+        size_t cl = rlen[i] - 4;
+        if (cl - TAG_LEN > sizeof pt) continue;
+        memcpy(nonce, src, 6);
+        put32(nonce + 6, bseq);
+        nonce[10] = 'M';
+        if (oc_ccm_decrypt(o->mesh[m].key, nonce, pub, 32, rtlv[i] + 4, cl, pt)) {
+            o->st.rx_auth_fail++;
+            continue;
+        }
+        opal_link_t l[OPAL_REPORT_BEACON];
+        int k = links_decode(pt, cl - TAG_LEN, l, OPAL_REPORT_BEACON);
+        if (k >= 0 && o->cb.links) o->cb.links(o->cb.ctx, &a, m + 1, l, k);
+    }
     if (o->rdv_state == RDV_ON && (int)(n - o->nbr) == o->rdv_peer) o->rdv_seen = true;
 
     /* The sender has not heard us (it is new, rebooted, or missed our frames):
@@ -934,6 +1136,32 @@ static void rx_inner(opal_t *o, nbr_t *n, const uint8_t *pt, size_t len, int8_t 
             if (o->cb.contact_added) o->cb.contact_added(o->cb.ctx, c, o->contacts[c].name, &n->addr);
         }
         break;
+    case IN_NBR_REQ: {
+        bool ok = o->report_policy == OPAL_REPORT_ALL ||
+                  (o->report_policy == OPAL_REPORT_TRUSTED && (n->contact >= 0 || n->meshes != 0));
+        static uint8_t rep[2 + OPAL_REPORT_MAX * LINK_LEN];
+        size_t len2 = 2;
+        rep[0] = ok ? 0 : 1;
+        rep[1] = 0;
+        if (ok) {
+            opal_link_t l[OPAL_REPORT_MAX];
+            int k = link_table(o, l, OPAL_REPORT_MAX);
+            len2 = 1 + links_encode(l, k, rep + 1);
+        }
+        send_data(o, n, IN_NBR_REP, 0, rep, len2, K_CTRL, NULL);
+        break;
+    }
+    case IN_NBR_REP: {
+        if (dl < 2 || !o->cb.links) break;
+        if (d[0] != 0) {
+            o->cb.links(o->cb.ctx, &n->addr, 0, NULL, -1);
+            break;
+        }
+        static opal_link_t l[OPAL_REPORT_MAX];
+        int k = links_decode(d + 1, dl - 1, l, OPAL_REPORT_MAX);
+        if (k >= 0) o->cb.links(o->cb.ctx, &n->addr, 0, l, k);
+        break;
+    }
     default: break;
     }
 }
@@ -988,10 +1216,11 @@ static void rx_group(opal_t *o, const uint8_t *src, const uint8_t *f, size_t len
         o->st.rx_group++;
         const uint8_t *p = f + GROUP_HDR;
         if (o->cb.group_rx)
-            o->cb.group_rx(o->cb.ctx, &a, true, (uint16_t)(p[0] << 8 | p[1]), p + 2, len - GROUP_HDR - 2, rssi);
+            o->cb.group_rx(o->cb.ctx, &a, 0, (uint16_t)(p[0] << 8 | p[1]), p + 2, len - GROUP_HDR - 2, rssi);
         return;
     }
-    if (!o->gkey_set || memcmp(f + HDR_LEN, o->gid, 4) != 0 || len < GROUP_HDR + 2 + TAG_LEN) return;
+    int m = mesh_by_id(o, f + HDR_LEN);
+    if (m < 0 || len < GROUP_HDR + 2 + TAG_LEN) return;
     uint32_t seq = get32(f + HDR_LEN + 4);
     if (n && !replay_check(n, seq)) {
         o->st.rx_replay++;
@@ -1001,14 +1230,14 @@ static void rx_group(opal_t *o, const uint8_t *src, const uint8_t *f, size_t len
     memcpy(nonce, src, 6);
     put32(nonce + 6, seq);
     nonce[10] = 'G';
-    if (oc_ccm_decrypt(o->gkey, nonce, f, GROUP_HDR, f + GROUP_HDR, len - GROUP_HDR, o->pt)) {
+    if (oc_ccm_decrypt(o->mesh[m].key, nonce, f, GROUP_HDR, f + GROUP_HDR, len - GROUP_HDR, o->pt)) {
         o->st.rx_auth_fail++;
         return;
     }
     if (n) replay_update(n, seq);
     o->st.rx_group++;
     if (o->cb.group_rx)
-        o->cb.group_rx(o->cb.ctx, &a, false, (uint16_t)(o->pt[0] << 8 | o->pt[1]), o->pt + 2,
+        o->cb.group_rx(o->cb.ctx, &a, m + 1, (uint16_t)(o->pt[0] << 8 | o->pt[1]), o->pt + 2,
                        len - GROUP_HDR - TAG_LEN - 2, rssi);
 }
 
@@ -1113,6 +1342,8 @@ uint32_t opal_poll(opal_t *o)
     /* liveness floor: suppression must never silence a node for long enough
      * that its neighbours declare it lost */
     if (!quiet && reached(now, o->last_tx + 2 * o->tr.imax)) send_beacon(o, 0, 0, NULL);
+    /* a periodic report is due and another member is in range: send it, whatever Trickle decided */
+    if (!quiet && o->rdv_state != RDV_ON && report_due(o)) send_beacon(o, 0, 0, NULL);
 
     uint32_t next = tr_next(&o->tr);
     if (o->reply_pending && (int32_t)(o->reply_at - next) < 0) next = o->reply_at;
@@ -1142,6 +1373,7 @@ opal_t *opal_create(const opal_config_t *cfg, const opal_port_t *port, const opa
     opal_t *o = calloc(1, sizeof *o);
     if (!o) return NULL;
     o->cfg = *cfg;
+    o->report_policy = OPAL_REPORT_TRUSTED;
     o->port = *port;
     if (cb) o->cb = *cb;
     o->rdv_peer = -1;
@@ -1236,28 +1468,77 @@ int opal_send(opal_t *o, const opal_addr_t *dst, uint16_t proto, const uint8_t *
     return send_data(o, n, IN_USER, proto, data, len, K_USER, handle);
 }
 
-int opal_group_set_key(opal_t *o, const uint8_t key[16])
+static void mesh_id(const uint8_t key[16], uint8_t id[4])
 {
-    if (!key) {
-        o->gkey_set = false;
-        return OPAL_OK;
-    }
     uint8_t m[8 + 16], h[32];
     memcpy(m, "opal-gid", 8);
     memcpy(m + 8, key, 16);
     oc_sha256(h, m, sizeof m);
-    memcpy(o->gkey, key, 16);
-    memcpy(o->gid, h, 4);
-    if (memcmp(o->gid, "\0\0\0\0", 4) == 0) o->gid[0] = 1; /* 0 means public */
-    o->gkey_set = true;
+    memcpy(id, h, 4);
+    if (memcmp(id, "\0\0\0\0", 4) == 0) id[0] = 1; /* 0 means public */
+}
+
+static int mesh_set(opal_t *o, int i, const uint8_t key[16])
+{
+    memcpy(o->mesh[i].key, key, 16);
+    mesh_id(key, o->mesh[i].id);
+    o->mesh[i].used = true;
+    for (int k = 0; k < OPAL_MAX_NEIGHBOURS; k++) o->nbr[k].meshes &= ~(1u << i); /* proven again at its next beacon */
+    tr_reset(&o->tr, now_ms(o), rnd32(o)); /* tell the neighbourhood soon */
+    return i + 1;
+}
+
+int opal_mesh_join(opal_t *o, const uint8_t key[16], uint8_t id[4])
+{
+    if (!key) return OPAL_ERR_ARG;
+    uint8_t want[4];
+    mesh_id(key, want);
+    int i = mesh_by_id(o, want);
+    if (i < 0)
+        for (i = 0; i < OPAL_MAX_MESHES && o->mesh[i].used; i++) {}
+    if (i == OPAL_MAX_MESHES) return OPAL_ERR_NOMEM;
+    if (id) memcpy(id, want, 4);
+    return mesh_set(o, i, key);
+}
+
+int opal_mesh_leave(opal_t *o, int slot)
+{
+    if (slot < 1 || slot > OPAL_MAX_MESHES || !o->mesh[slot - 1].used) return OPAL_ERR_ARG;
+    memset(&o->mesh[slot - 1], 0, sizeof o->mesh[0]);
+    for (int k = 0; k < OPAL_MAX_NEIGHBOURS; k++) o->nbr[k].meshes &= ~(1u << (slot - 1));
     return OPAL_OK;
 }
 
+int opal_meshes(opal_t *o, opal_mesh_info_t *out, int max)
+{
+    int n = 0;
+    for (int i = 0; i < OPAL_MAX_MESHES && n < max; i++) {
+        if (!o->mesh[i].used) continue;
+        out[n].slot = i + 1;
+        memcpy(out[n].id, o->mesh[i].id, 4);
+        out[n].members = 0;
+        for (int k = 0; k < OPAL_MAX_NEIGHBOURS; k++)
+            if (o->nbr[k].used && (o->nbr[k].meshes & (1u << i))) out[n].members++;
+        n++;
+    }
+    return n;
+}
+
+int opal_group_set_key(opal_t *o, const uint8_t key[16])
+{
+    if (!key) {
+        if (o->mesh[0].used) opal_mesh_leave(o, 1);
+        return OPAL_OK;
+    }
+    int r = mesh_set(o, 0, key);
+    return r < 0 ? r : OPAL_OK;
+}
+
 /* Group frame body: [protocol identifier, 2] [data], in clear for public scope, under CCM otherwise. */
-int opal_group_send(opal_t *o, bool public_scope, uint16_t proto, const uint8_t *data, size_t len)
+static int group_send(opal_t *o, int slot, uint16_t proto, const uint8_t *data, size_t len)
 {
     if (len > OPAL_MAX_PAYLOAD) return OPAL_ERR_ARG;
-    if (!public_scope && !o->gkey_set) return OPAL_ERR_STATE;
+    if (slot && (slot < 1 || slot > OPAL_MAX_MESHES || !o->mesh[slot - 1].used)) return OPAL_ERR_STATE;
     uint8_t *f = o->buf;
     hdr(f, T_GROUP, 0, o->prio);
     uint32_t seq = next_seq(o);
@@ -1266,21 +1547,53 @@ int opal_group_send(opal_t *o, bool public_scope, uint16_t proto, const uint8_t 
     o->pt[0] = proto >> 8;
     o->pt[1] = proto & 0xff;
     if (len) memcpy(o->pt + 2, data, len);
-    if (public_scope) {
+    if (!slot) {
         memset(f + HDR_LEN, 0, 4);
         memcpy(f + GROUP_HDR, o->pt, len + 2);
         n = GROUP_HDR + len + 2;
     } else {
-        memcpy(f + HDR_LEN, o->gid, 4);
+        const mesh_t *m = &o->mesh[slot - 1];
+        memcpy(f + HDR_LEN, m->id, 4);
         uint8_t nonce[13] = {0};
         memcpy(nonce, o->addr.b, 6);
         put32(nonce + 6, seq);
         nonce[10] = 'G';
-        if (oc_ccm_encrypt(o->gkey, nonce, f, GROUP_HDR, o->pt, len + 2, f + GROUP_HDR)) return OPAL_ERR_CRYPTO;
+        if (oc_ccm_encrypt(m->key, nonce, f, GROUP_HDR, o->pt, len + 2, f + GROUP_HDR)) return OPAL_ERR_CRYPTO;
         n = GROUP_HDR + len + 2 + TAG_LEN;
     }
     o->st.tx_group++;
     return send_frame(o, BCAST, f, n, K_GROUP, NULL);
+}
+
+int opal_group_send(opal_t *o, bool public_scope, uint16_t proto, const uint8_t *data, size_t len)
+{
+    return group_send(o, public_scope ? 0 : 1, proto, data, len);
+}
+
+int opal_mesh_send(opal_t *o, int slot, uint16_t proto, const uint8_t *data, size_t len)
+{
+    if (slot < 1) return OPAL_ERR_ARG;
+    return group_send(o, slot, proto, data, len);
+}
+
+int opal_links(opal_t *o, opal_link_t *out, int max)
+{
+    return link_table(o, out, max);
+}
+
+int opal_links_query(opal_t *o, const opal_addr_t *dst)
+{
+    nbr_t *n;
+    int r = usable_nbr(o, dst, &n);
+    if (r) return r;
+    return send_data(o, n, IN_NBR_REQ, 0, NULL, 0, K_CTRL, NULL);
+}
+
+void opal_set_report(opal_t *o, opal_report_policy_t policy, uint32_t period_s)
+{
+    o->report_policy = (uint8_t)policy;
+    o->report_period_ms = period_s * 1000;
+    o->next_report = now_ms(o);
 }
 
 static void svc_changed(opal_t *o);

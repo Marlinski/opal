@@ -1,12 +1,12 @@
 #!/bin/bash
-# OPAL demo: one phone (ESP32-S3 on USB-C, OPAL Tester app) and two ESP32-C6 on this computer (opal-tui).
+# OPAL demo: one phone (ESP32-S3 on USB-C, OPAL Tester app) and two ESP32-C6 on this computer (opal, recorded when it was opal-tui).
 # Records the phone screen (scrcpy: the ROM's own `screenrecord` crashes on the OnePlus 9 Pro) and the TUI (tools/tmux_rec.py), and writes scenes.txt
 # (host time + caption) for tools/demo/compose.sh.
 #
 #   OPAL_ADB=IP:PORT OPAL_A=/dev/serial/by-id/...C6-A OPAL_B=/dev/serial/by-id/...C6-B tools/demo/demo.sh OUTDIR
 #
 # Before:
-#   - the boards run firmware/opal_node (preset s3 / c6); tools/opal-tui is built (cargo build --release);
+#   - the boards run firmware/opal_node (preset s3 / c6); tools/opal is built (cargo build --release);
 #   - the phone runs the OPAL Tester app, connected to its node, chat empty (force-stop, open, Connect);
 #     its display name and status are set (Node tab);
 #   - the picture the phone sends is in the app's private storage (the shell cannot grant it a media URI):
@@ -20,7 +20,7 @@ OUT=${1:?outdir}; mkdir -p "$OUT"
 cd "$(dirname "$0")/../.."
 PH=tools/demo/phone.sh
 PY=${PYTHON:-python3}
-TUI=tools/opal-tui/target/release/opal-tui
+TUI=tools/opal/target/release/opal
 adbp() { adb -s "$OPAL_ADB" "$@"; }
 scene() { echo "$(date +%s.%N) $*" >> "$OUT/scenes.txt"; echo "== $*"; }
 tui() { tmux send-keys -t opal "$@"; }

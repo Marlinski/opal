@@ -31,6 +31,8 @@ static const setting_t T[SET_COUNT] = {
     {SET_TRICKLE_K, 0, "trickle_k", 0, 16, CONFIG_OPAL_TRICKLE_K},
     {SET_TRICKLE_DELTA, 0, "trickle_delta", 0, 16, CONFIG_OPAL_TRICKLE_DELTA},
     {SET_EPOCH_S, 0, "privacy_epoch_s", 10, 86400, CONFIG_OPAL_EPOCH_S},
+    {SET_NBR_REPORT, 0, "nbr_report", 0, 2, OPAL_REPORT_TRUSTED},
+    {SET_LINK_REPORT_S, 0, "link_report_s", 0, 3600, 0},
 };
 static int32_t V[SET_COUNT];
 
@@ -75,6 +77,12 @@ static int apply(int id)
         r = opal_set_epoch_length(o, V[id - 1]);
         opal_esp_unlock();
         return r == OPAL_ERR_DISABLED ? 0 : r; /* without the privacy extension it is just stored */
+    case SET_NBR_REPORT:
+    case SET_LINK_REPORT_S:
+        o = opal_esp_lock();
+        opal_set_report(o, (opal_report_policy_t)V[SET_NBR_REPORT - 1], (uint32_t)V[SET_LINK_REPORT_S - 1]);
+        opal_esp_unlock();
+        return 0;
     default:
         return 0; /* after a reboot */
     }
@@ -122,4 +130,33 @@ int settings_reset(int id)
 void settings_apply_all(void)
 {
     for (int i = 1; i <= SET_COUNT; i++) apply(i);
+}
+
+void mesh_store(int slot, const uint8_t key[16])
+{
+    nvs_handle_t h;
+    if (slot < 1 || slot > OPAL_MAX_MESHES || nvs_open("opal", NVS_READWRITE, &h) != ESP_OK) return;
+    char k[8];
+    snprintf(k, sizeof k, "mesh%d", slot);
+    if (key) nvs_set_blob(h, k, key, 16);
+    else nvs_erase_key(h, k);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+void mesh_restore(void)
+{
+    nvs_handle_t h;
+    if (nvs_open("opal", NVS_READONLY, &h) != ESP_OK) return;
+    for (int slot = 1; slot <= OPAL_MAX_MESHES; slot++) {
+        uint8_t key[16];
+        size_t n = sizeof key;
+        char k[8];
+        snprintf(k, sizeof k, "mesh%d", slot);
+        if (nvs_get_blob(h, k, key, &n) != ESP_OK || n != 16) continue;
+        opal_t *o = opal_esp_lock();
+        opal_mesh_join(o, key, NULL);
+        opal_esp_unlock();
+    }
+    nvs_close(h);
 }

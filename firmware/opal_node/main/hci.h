@@ -25,7 +25,9 @@ void hci_input(const uint8_t *packet, size_t n); /* one decoded packet from the 
 
 /* events, called from the OPAL callbacks */
 void hci_unitdata_ind(const opal_addr_t *src, int rssi, uint16_t proto, const uint8_t *d, size_t len);
-void hci_group_ind(const opal_addr_t *src, int rssi, bool pub, uint16_t proto, const uint8_t *d, size_t len);
+void hci_group_ind(const opal_addr_t *src, int rssi, int scope, uint16_t proto, const uint8_t *d, size_t len);
+void hci_boot_ind(int reason); /* at startup: a host must attach and register again */
+void hci_links_ind(const opal_addr_t *from, int scope, const opal_link_t *l, int n);
 bool hci_confirm(uint32_t handle, bool ok); /* true if the host asked for this confirmation */
 void hci_nbr_ind(const opal_nbr_info_t *n, uint8_t ev);
 void hci_svc_ind(const opal_addr_t *src, const opal_svc_t *s, int n);

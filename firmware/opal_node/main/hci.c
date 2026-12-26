@@ -248,14 +248,14 @@ void hci_unitdata_ind(const opal_addr_t *src, int rssi, uint16_t proto, const ui
     send_pkt(p.b, p.n);
 }
 
-void hci_group_ind(const opal_addr_t *src, int rssi, bool pub, uint16_t proto, const uint8_t *d, size_t len)
+void hci_group_ind(const opal_addr_t *src, int rssi, int scope, uint16_t proto, const uint8_t *d, size_t len)
 {
     static uint8_t buf[HCI_MAX_PACKET]; /* OPAL task only */
     pkt_t p = {buf, 0, sizeof buf};
     p8(&p, 0x83);
     pbytes(&p, src->b, 6);
     p8(&p, (uint8_t)(int8_t)rssi);
-    p8(&p, pub ? 0 : 1);
+    p8(&p, (uint8_t)scope);
     p16be(&p, proto);
     pbytes(&p, d, len);
     send_pkt(p.b, p.n);
@@ -276,6 +276,33 @@ void hci_nbr_ind(const opal_nbr_info_t *n, uint8_t ev)
     p32(&p, n->away ? n->away_remaining_ms : 0);
     p8(&p, (uint8_t)(int8_t)n->contact);
     pstr(&p, n->contact_name ? n->contact_name : "");
+    p8(&p, n->ratio);
+    p8(&p, n->meshes);
+    send_pkt(p.b, p.n);
+}
+
+void hci_boot_ind(int reason)
+{
+    uint8_t p[2] = {0x8A, (uint8_t)reason};
+    send_pkt(p, 2);
+}
+
+/* LINKS.ind: a neighbour's link table (answer to NBR.QUERY, scope 0, count 0xFF = refused; or a periodic
+ * report received in mesh slot `scope`). */
+void hci_links_ind(const opal_addr_t *from, int scope, const opal_link_t *l, int n)
+{
+    static uint8_t buf[16 + OPAL_REPORT_MAX * 12]; /* OPAL task only */
+    pkt_t p = {buf, 0, sizeof buf};
+    p8(&p, 0x89);
+    pbytes(&p, from->b, 6);
+    p8(&p, (uint8_t)scope);
+    p8(&p, n < 0 ? 0xFF : (uint8_t)n);
+    for (int i = 0; i < n; i++) {
+        pbytes(&p, l[i].addr.b, 6);
+        p8(&p, (uint8_t)l[i].rssi);
+        p8(&p, l[i].ratio);
+        p32(&p, l[i].age_ms);
+    }
     send_pkt(p.b, p.n);
 }
 
@@ -545,6 +572,7 @@ static int command(uint8_t op, rd_t *r, pkt_t *res)
         o = opal_esp_lock();
         st = opal_group_set_key(o, k);
         opal_esp_unlock();
+        if (st == OPAL_OK) mesh_store(1, k);
         return st;
     }
     case 0x09: {
@@ -664,6 +692,51 @@ static int command(uint8_t op, rd_t *r, pkt_t *res)
         if (settings_reset(id) != 0) return ST_UNKNOWN_SETTING;
         return ST_OK;
     }
+    case 0x15: { /* NBR.QUERY: the answer comes as LINKS.ind */
+        const uint8_t *b = gbytes(r, 6);
+        if (r->bad) return ST_MALFORMED;
+        opal_addr_t a;
+        memcpy(a.b, b, 6);
+        o = opal_esp_lock();
+        st = opal_links_query(o, &a);
+        opal_esp_unlock();
+        return st;
+    }
+    case 0x16: { /* MESH.JOIN */
+        const uint8_t *k = gbytes(r, 16);
+        if (r->bad) return ST_MALFORMED;
+        uint8_t id[4];
+        o = opal_esp_lock();
+        int slot = opal_mesh_join(o, k, id);
+        opal_esp_unlock();
+        if (slot < 0) return slot;
+        mesh_store(slot, k);
+        p8(res, (uint8_t)slot);
+        pbytes(res, id, 4);
+        return ST_OK;
+    }
+    case 0x17: { /* MESH.LEAVE */
+        uint8_t slot = g8(r);
+        if (r->bad) return ST_MALFORMED;
+        o = opal_esp_lock();
+        st = opal_mesh_leave(o, slot);
+        opal_esp_unlock();
+        if (st == OPAL_OK) mesh_store(slot, NULL);
+        return st;
+    }
+    case 0x18: { /* MESH.LIST */
+        opal_mesh_info_t m[OPAL_MAX_MESHES];
+        o = opal_esp_lock();
+        int n = opal_meshes(o, m, OPAL_MAX_MESHES);
+        opal_esp_unlock();
+        p8(res, (uint8_t)n);
+        for (int i = 0; i < n; i++) {
+            p8(res, (uint8_t)m[i].slot);
+            pbytes(res, m[i].id, 4);
+            p8(res, (uint8_t)m[i].members);
+        }
+        return ST_OK;
+    }
     case 0x30: {
         uint32_t size = g32(r);
         if (r->bad) return ST_MALFORMED;
@@ -745,7 +818,8 @@ void hci_input(const uint8_t *b, size_t n)
         const uint8_t *sdu = gbytes(&r, len);
         if (r.bad || len > OPAL_MAX_PAYLOAD) return;
         opal_t *o = opal_esp_lock();
-        opal_group_send(o, scope == 0, proto, sdu, len);
+        if (scope == 0) opal_group_send(o, true, proto, sdu, len);
+        else opal_mesh_send(o, scope, proto, sdu, len);
         opal_esp_unlock();
         return;
     }

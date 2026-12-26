@@ -1,6 +1,8 @@
-//! opal-tui: a terminal client for the OPAL dongles on this computer.
+//! opal: OPAL on this computer. With no argument, a terminal messenger for the dongles plugged in;
+//! with a command, a CLI for the mesh (`opal get nodes`, `opal describe phone`, ...; see cli.rs).
 //!
-//!     opal-tui [--name NAME] [SOCKET...]
+//!     opal [tui] [--name NAME] [SOCKET...]
+//!     opal <command> [-d DEVICE] [-o table|wide|json]
 //!
 //! It talks to opald (one per dongle, see dist/), never to the USB port itself:
 //!   * link layer, through opald's HCI socket (/run/opal/opal-XXXX.sock): neighbours, the names they
@@ -154,6 +156,7 @@ struct Node {
     ping_to: Option<Addr>,
     ping_next: Instant,
     name: String,
+    my_status: String, // what /status advertises, again after a controller restart
     last_connect: Instant,
 }
 
@@ -184,6 +187,7 @@ impl Node {
             ping_to: None,
             ping_next: Instant::now(),
             name: String::new(),
+            my_status: String::new(),
             last_connect: Instant::now() - Duration::from_secs(10),
         }
     }
@@ -310,6 +314,15 @@ impl Node {
             }
         };
         match ev {
+            Event::Boot { .. } => {
+                // the dongle restarted and forgot what we advertised
+                self.log(Color::Yellow, "the dongle restarted; advertising again".into());
+                let (n, st) = (self.name.clone(), self.my_status.clone());
+                self.advertise(SVC_NAME, &n);
+                if !st.is_empty() {
+                    self.advertise(SVC_STATUS, &st);
+                }
+            }
             Event::Nbr(n) => {
                 let e = self.nbrs.entry(n.addr).or_default();
                 let newly = e.v6.is_none();
@@ -454,6 +467,7 @@ impl Node {
             }
             "/status" => {
                 let s = rest.join(" ");
+                self.my_status = s.clone();
                 self.advertise(SVC_STATUS, &s);
                 self.log(Color::Cyan, format!("status “{s}”"));
             }
@@ -928,15 +942,36 @@ fn sockets() -> Vec<String> {
     v
 }
 
+mod cli;
+
 fn main() -> Result<()> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let tui = match args.first().map(|s| s.as_str()) {
+        None => true,
+        Some("tui") => {
+            args.remove(0);
+            true
+        }
+        Some(a) => a == "--name" || a.ends_with(".sock"),
+    };
+    if !tui {
+        if let Err(e) = cli::run(args) {
+            eprintln!("opal: {e:#}");
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
+    tui_main(args)
+}
+
+fn tui_main(mut args: Vec<String>) -> Result<()> {
     let mut name = None;
     if let Some(i) = args.iter().position(|a| a == "--name") {
         name = args.get(i + 1).cloned();
         args.drain(i..(i + 2).min(args.len()));
     }
     if args.first().is_some_and(|a| a == "-h" || a == "--help") {
-        bail!("usage: opal-tui [--name NAME] [SOCKET...]   with no SOCKET, every opald on this computer (/run/opal/*.sock)");
+        bail!("usage: opal [tui] [--name NAME] [SOCKET...]   with no SOCKET, every opald on this computer (/run/opal/*.sock)\n       opal --help   for the commands");
     }
     if args.is_empty() {
         args = sockets();

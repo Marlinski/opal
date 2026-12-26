@@ -93,6 +93,8 @@ def parse_event(p):
              "rssi": r.i8(), "age_ms": r.u32(), "svc_ver": r.u16(), "away_ch": r.u8(), "away_ms": r.u32(),
              "contact": r.i8()}
         e["contact_name"] = r.str()
+        if len(r.b) - r.i >= 2:
+            e["ratio"], e["meshes"] = r.u8(), r.u8()
         return e
     if c == 0x85:
         e = {"ev": "svc", "addr": r.addr(), "services": {}}
@@ -105,6 +107,14 @@ def parse_event(p):
                 "peer": r.addr()}
     if c == 0x87:
         return {"ev": "contact", "index": r.u8(), "name": r.str(), "from": r.addr()}
+    if c == 0x89:
+        e = {"ev": "links", "src": r.addr(), "scope": r.u8()}
+        n = r.u8()
+        e["links"] = None if n == 0xFF else [
+            {"addr": r.addr(), "rssi": r.i8(), "ratio": r.u8(), "age_ms": r.u32()} for _ in range(n)]
+        return e
+    if c == 0x8A:
+        return {"ev": "boot", "reason": r.u8()}
     return {"ev": "unknown", "code": c}
 
 

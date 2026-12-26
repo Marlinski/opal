@@ -60,8 +60,8 @@ by side.
 | `tests/host/` | Host simulator (many nodes, channels, loss) and the protocol test suite |
 | `tools/opald/` | Linux daemon, one per dongle: the `opal-XXXX` IP interface and the HCI control socket |
 | `dist/` | udev rule, systemd unit and installer for opald |
-| `tools/opal-hci/` | Rust HCI library (used by opald and opal-tui) |
-| `tools/opal-tui/` | Terminal messenger over IP, with neighbours and names from the link layer |
+| `tools/opal-hci/` | Rust HCI library (used by opald and opal) |
+| `tools/opal/` | `opal`: the mesh from the command line (`opal get nodes`, ...), and a terminal messenger with no argument |
 | `tools/opal_hci.py` | HCI from Python: info, neighbours, link test, settings, firmware update |
 | `android/` | Android app: VPN-based IP interface, neighbours, chat, photos, radio settings, firmware update |
 | `tools/demo/`, `tools/tmux_rec.py` | Scripted demo (phone + PC), video stitching, tmux recording |
@@ -123,7 +123,7 @@ The host build takes the feature switches as CMake options:
 Tests that need a missing feature are skipped.
 
 The first flash must be over USB (`flash`, not `app-flash`), since it writes the partition table with the two
-update slots; later updates can come from the host (`/update` in opal-tui, the app, or `opal_hci.py ota`).
+update slots; later updates can come from the host (`opal update`, the app, or `opal_hci.py ota`).
 A board stuck in the bootloader: hold BOOT while plugging it in, flash with `--before no-reset`, and restart
 it with `--after watchdog-reset`.
 
@@ -137,7 +137,8 @@ python3 tools/opal_hci.py config /dev/ttyACM0 tx_power_dbm reset # back to the d
 ```
 
 Settings: `tx_power_dbm`, `phy_rate`, `social_channel` (after reboot), `trickle_imin_ms`, `trickle_imax_ms`,
-`trickle_k`, `trickle_delta`, `privacy_epoch_s`. The same from opal-tui (`/set`) and the app (Radio settings).
+`trickle_k`, `trickle_delta`, `privacy_epoch_s`, `nbr_report` (who may read this node's neighbour table:
+0 nobody, 1 mesh members and contacts, 2 anyone), `link_report_s` (periodic link reports to the meshes, 0 = off). The same with `opal set` (or `/set` in its TUI) and from the app (Radio settings).
 
 A text console for humans shares the USB port (host software ignores it). At the `opal>` prompt: `nbrs`,
 `send <slot|addr> <text>`, `bcast <text>`, `svc add <name> [data]`, `rdv <slot> [channel] [lease_s]`,
@@ -165,11 +166,40 @@ nc -6 -l 9000                     # on one side; nc -6 <addr> 9000 on the other
 Without installing: `sudo tools/opald/target/release/opald /dev/ttyACM0` (`--no-ipv4`, `--ifname`,
 `--run-dir`). `tools/ip_netns_test.sh` runs two dongles in two network namespaces on one PC.
 
-**PC client** (`tools/opal-tui/`, Rust): `cargo build --release`, then `opal-tui` (every opald socket in
-`/run/opal`) or `opal-tui --name Alice /run/opal/opal-2abc.sock`. It is a small messenger over IP (UDP 4242
-messages, TCP 4243 files) that takes the neighbour list and names from the link layer through opald's control
-socket. Tab switches dongle, Up/Down picks the conversation, Enter sends. Commands: `/ping [n]`, `/file PATH`,
-`/name X`, `/status X`, `/radio on|off`, `/privacy on|off [epoch_s]`, `/set [NAME [VALUE|default]]`,
+**`opal`, on the PC** (`tools/opal/`, Rust): `cargo build --release`, then put
+`tools/opal/target/release/opal` on your PATH. It talks to the dongles through opald's control sockets.
+
+```sh
+opal get devices            # the dongles on this computer: chip, firmware, addresses, channel, privacy
+opal get nodes              # every node heard, across all dongles: name, addresses, signal, services
+opal get services           # what each node advertises
+opal describe phone         # one node in full (by name, OPAL address, prefix of it, or IP address)
+opal describe device 2abc   # one dongle in full: settings and counters too
+ssh me@$(opal ip phone)     # a node's address (-4 for IPv4, --ll for link-local)
+opal ping phone -c 3        # ping through the dongle that hears it best
+opal watch                  # live: nodes appearing, leaving, changing services
+opal set tx_power_dbm 10 -d 2abc
+
+opal mesh new               # create a mesh (random key) on every dongle here; prints the key to share
+opal mesh join KEY          # join it from another machine (or any passphrase); kept across reboots
+opal get meshes             # meshes joined, and members in range
+opal get links              # node × node RSSI matrix (--ratio: % of beacons received)
+opal get links phone        # one row: the phone's own links, asked over the air
+opal set link_report_s 10   # members then send their tables in their beacons every 10 s, encrypted to the mesh;
+opal get links --passive 30 # ... and the matrix fills by listening only
+```
+
+A node answers `get links` only to members of a common mesh and its contacts, unless its `nbr_report` says
+otherwise. The beacon format, meshes and link reports are specified in the yellow paper (§5.2, §5.6).
+
+Also `opal get settings`, `opal get stats`, `opal name X`, `opal status X`, `opal advertise SERVICE [DATA]`,
+`opal withdraw SERVICE`, `opal radio on|off`, `opal privacy on|off`, `opal update FIRMWARE.bin`, `opal reboot`;
+`-o json` (or `wide`) on any `get`; `-d DEV` to pick a dongle; `opal --help` for the list.
+
+With no argument, `opal` opens a small messenger over IP (UDP 4242 messages, TCP 4243 files) that takes the
+neighbour list and names from the link layer (`opal --name Alice` to choose the name it advertises). Tab
+switches dongle, Up/Down picks the conversation, Enter sends. Commands: `/ping [n]`, `/file PATH`, `/name X`,
+`/status X`, `/radio on|off`, `/privacy on|off [epoch_s]`, `/set [NAME [VALUE|default]]`,
 `/update FIRMWARE.bin`. Received files go to `~/Downloads/opal/`.
 
 **Android** (`android/`, Android 8 and later, USB host): build with `./gradlew assembleDebug` (JDK 21; the
@@ -179,7 +209,7 @@ VPN consent the phone has the same OPAL addresses as a PC, for the OPAL prefixes
 untouched). Tabs: neighbours, chat (group, or to one neighbour, with photos), log, and node (name and status,
 privacy, radio settings, counters, firmware update).
 
-The app and opal-tui speak the same protocol and interoperate; it is described in the technical paper.
+The app and the `opal` TUI speak the same protocol and interoperate; it is described in the technical paper.
 
 ## Hardware
 

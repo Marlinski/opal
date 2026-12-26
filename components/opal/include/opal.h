@@ -42,6 +42,9 @@ extern "C" {
 #define OPAL_PROTO_LOCAL2   0x88B6
 #define OPAL_MAX_CONTACTS   16
 #define OPAL_NAME_LEN       16
+#define OPAL_MAX_MESHES     4   /* meshes (group keys) a node can belong to; slot 1 is the classic keyed group */
+#define OPAL_REPORT_MAX     140 /* links in one report answered over a unicast link */
+#define OPAL_REPORT_BEACON  24  /* links in one periodic report carried by a beacon */
 
 typedef struct {
     uint8_t b[6];
@@ -83,7 +86,30 @@ typedef struct {
     uint32_t away_remaining_ms;
     int contact;              /* index in the contact list, or -1 */
     const char *contact_name; /* NULL if not a recognised contact */
+    uint8_t ratio;            /* % of its beacons received (from gaps in its beacon counter), EWMA */
+    uint8_t meshes;           /* meshes it proved membership of: bit k-1 for mesh slot k */
 } opal_nbr_info_t;
+
+/* One link of a node's neighbour table, as reported to others (link reports). */
+typedef struct {
+    opal_addr_t addr;
+    int8_t rssi;
+    uint8_t ratio;   /* % of that neighbour's beacons received */
+    uint32_t age_ms; /* since last heard (100 ms resolution on the air) */
+} opal_link_t;
+
+typedef struct {
+    int slot;        /* 1..OPAL_MAX_MESHES */
+    uint8_t id[4];   /* mesh identifier, derived from the key; advertised in beacons */
+    int members;     /* neighbours that proved membership */
+} opal_mesh_info_t;
+
+/* Who gets an answer to a link query (opal_links_query from a neighbour). */
+typedef enum {
+    OPAL_REPORT_OFF = 0,     /* nobody */
+    OPAL_REPORT_TRUSTED = 1, /* members of one of our meshes, and recognised contacts (default) */
+    OPAL_REPORT_ALL = 2,     /* any neighbour */
+} opal_report_policy_t;
 
 typedef struct {
     uint32_t id; /* service identifier: first 4 bytes of SHA-256(service name), big-endian */
@@ -102,12 +128,16 @@ typedef struct {
     void (*unicast_rx)(void *ctx, const opal_addr_t *src, uint16_t proto, const uint8_t *data, size_t len,
                        int8_t rssi);
     void (*unicast_confirm)(void *ctx, uint32_t handle, bool acked);
-    void (*group_rx)(void *ctx, const opal_addr_t *src, bool public_scope, uint16_t proto, const uint8_t *data,
+    /* scope: 0 public, k = mesh slot k (encrypted under that mesh's key) */
+    void (*group_rx)(void *ctx, const opal_addr_t *src, int scope, uint16_t proto, const uint8_t *data,
                      size_t len, int8_t rssi);
     /* the complete set of services a neighbour advertises, when it is first heard and whenever it changes */
     void (*services)(void *ctx, const opal_addr_t *src, const opal_svc_t *svc, int n);
     void (*channel)(void *ctx, opal_chan_state_t st, uint8_t channel, const opal_addr_t *peer, uint32_t lease_ms);
     void (*contact_added)(void *ctx, int index, const char *name, const opal_addr_t *from);
+    /* A neighbour's link table: scope 0 answers our opal_links_query (n = -1: refused), scope k is a
+     * periodic report received in mesh k. */
+    void (*links)(void *ctx, const opal_addr_t *from, int scope, const opal_link_t *links, int n);
 } opal_callbacks_t;
 
 typedef struct {
@@ -153,8 +183,22 @@ int opal_neighbour_by_slot(opal_t *o, int slot, opal_addr_t *addr);
 int opal_send(opal_t *o, const opal_addr_t *dst, uint16_t proto, const uint8_t *data, size_t len, uint32_t *handle);
 
 /* GDS */
-int opal_group_set_key(opal_t *o, const uint8_t key[16]); /* NULL clears */
-int opal_group_send(opal_t *o, bool public_scope, uint16_t proto, const uint8_t *data, size_t len);
+int opal_group_set_key(opal_t *o, const uint8_t key[16]); /* mesh slot 1; NULL leaves it */
+int opal_group_send(opal_t *o, bool public_scope, uint16_t proto, const uint8_t *data, size_t len); /* public or slot 1 */
+
+/* Meshes: a mesh is a group key. Members advertise the mesh id with a proof of the key in their beacons,
+ * so they recognise each other with no member list; keyed group frames go to one mesh. */
+int opal_mesh_join(opal_t *o, const uint8_t key[16], uint8_t id[4]); /* returns the slot (1..), or < 0 */
+int opal_mesh_leave(opal_t *o, int slot);
+int opal_meshes(opal_t *o, opal_mesh_info_t *out, int max);
+int opal_mesh_send(opal_t *o, int slot, uint16_t proto, const uint8_t *data, size_t len);
+
+/* Link reports (part of NDS). Our own table; asking a neighbour for its table (answer in callbacks.links);
+ * who we answer; and the period of reports sent in the beacons to each mesh that has another member in
+ * range (0, the default, never sends them). */
+int opal_links(opal_t *o, opal_link_t *out, int max);
+int opal_links_query(opal_t *o, const opal_addr_t *dst);
+void opal_set_report(opal_t *o, opal_report_policy_t policy, uint32_t period_s);
 
 /* SAS: advertise a service in the beacons (replaces its data if already registered). OPAL_ERR_NOMEM when
  * the beacon budget (OPAL_SVC_BUDGET) or the table is full. */

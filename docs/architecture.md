@@ -41,10 +41,10 @@ listed at the end.
 
 | # | Service | Primitives (request ↓ / indication, confirmation ↑) | Properties |
 |---|---|---|---|
-| S1 | **Neighbour discovery** | ↑ `NBR.ind(event, link_addr, pub, rssi)` (new, updated, away, back, lost) · ↓ `NBR.list` | Trickle-paced beacons with a seen filter; `pub` is the X25519 key that also keys the links |
+| S1 | **Neighbour discovery** | ↑ `NBR.ind(event, link_addr, pub, rssi, ratio, meshes)` (new, updated, away, back, lost) · ↓ `NBR.list` · ↓ `NBR.query(addr)` ↑ `LINKS.ind(src, scope, links)` | Trickle-paced beacons with a seen filter; `pub` is the X25519 key that also keys the links. `ratio` = share of the neighbour's beacons received (beacon counter). A neighbour's own table: on request over the encrypted link (policy `nbr_report`), or periodically in the beacons of a common mesh (`link_report_s`, off by default) |
 | S2 | **Service advertisement** | ↓ `SVC.register(service_id, data)` · `SVC.withdraw(service_id)` · `SVC.subscribe(service_id)` ↑ `SVC.ind(link_addr, service_id, data)` | A few bytes per service carried in the beacons; a change re-advertises at once (Trickle reset). Lets an application, IP or not, be found before any data is exchanged |
 | S3 | **Public group data** | ↓ `GROUP.req(public, proto, sdu)` ↑ `GROUP.ind(src, public, proto, sdu, rssi)` | One frame to every neighbour in range; no ACK, no confidentiality |
-| S4 | **Keyed group data** | ↓ `GROUP.req(group, proto, sdu)` · `GROUP.key(group, key)` ↑ `GROUP.ind(src, group, proto, sdu, rssi)` | Encrypted and authenticated under a key shared by the members; key distribution is up to the upper layer |
+| S4 | **Mesh group data** | ↓ `MESH.join(key)` → slot, id · `MESH.leave(slot)` · `GROUP.req(slot, proto, sdu)` ↑ `GROUP.ind(src, slot, proto, sdu, rssi)` | Encrypted and authenticated under the mesh key; up to four meshes; members recognise each other by a proof in the beacons (no member list needed); mesh-specific beacon content only while another member is in range; key distribution is up to the upper layer |
 | S5 | **Unicast data** | ↓ `UNITDATA.req(dst, proto, sdu)` ↑ `UNITDATA.conf(handle, delivered)` · `UNITDATA.ind(src, proto, sdu, rssi)` | Encrypted per link with no handshake (keys derived from the beacons), MAC-level ACK and retries |
 
 `proto` is the identifier of the protocol carried in the SDU. SDUs are at most 1440 bytes.

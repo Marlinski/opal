@@ -103,7 +103,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <div id="src">
 
 <div class="tb" id="title">
-<div class="draft">Draft v0.2 — for discussion. Mechanisms and numbers are proposals, not measurements, unless stated otherwise. The implementation is described in the companion <a href="technical.html">technical paper</a>.</div>
+<div class="draft">Draft v0.3 — for discussion. Mechanisms and numbers are proposals, not measurements, unless stated otherwise. The implementation is described in the companion <a href="technical.html">technical paper</a>.</div>
 <h1>OPAL<span>An Opportunistic Ad-hoc Link layer for mobile mesh communication</span></h1>
 <div class="auth">Lucien Loiseau</div>
 <div class="date">December 2026</div>
@@ -237,11 +237,13 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <div class="env"><b>P6 — A small core and seamless extensions.</b> The core is what every node must implement to interoperate. Privacy, opportunistic retransmission and multi-recipient frames are extensions: a node that lacks one still interoperates with a node that has it, without negotiation.</div>
 
 <h2 id="s-services">Layer services</h2>
-<p>OPAL offers five services to the layer above. Each is described by its primitives, in the request / confirm / indication style of IEEE link-layer specifications. Addresses are 48-bit and bound to keys (Section&nbsp;<a href="#m-keys">5.3</a>), so an upper layer can bridge OPAL to Ethernet or IP without translation.</p>
-<div class="svc" id="svc-nds"><b>Service 1 — Neighbour Discovery (NDS).</b> Maintains the neighbour table: for each neighbour its address, public key, link-quality estimate, last-heard time, current channel or absence lease, advertised services and, with the privacy extension, whether it is a recognised contact. Target: mutual discovery within one minimum beacon interval of the newcomer when both nodes are on the social channel.
+<p>OPAL offers five services to the layer above. Each is described by its primitives, in the request / confirm / indication style of IEEE link-layer specifications. Addresses are 48-bit and bound to keys (Section&nbsp;<a href="#m-keys">5.4</a>), so an upper layer can bridge OPAL to Ethernet or IP without translation.</p>
+<div class="svc" id="svc-nds"><b>Service 1 — Neighbour Discovery (NDS).</b> Maintains the neighbour table: for each neighbour its address, public key, link quality (signal strength and fraction of beacons received), meshes in common, last-heard time, current channel or absence lease, advertised services and, with the privacy extension, whether it is a recognised contact. Target: mutual discovery within one minimum beacon interval of the newcomer when both nodes are on the social channel.
 <ul>
 <li><span class="tt">OPAL-NEIGHBOUR.indication</span>(addr, event ∈ {new, updated, away, lost}, quality, contact)</li>
 <li><span class="tt">OPAL-NEIGHBOUR.query</span>() → neighbour table</li>
+<li><span class="tt">OPAL-LINKS.request</span>(addr) → that neighbour's own table, or refused</li>
+<li><span class="tt">OPAL-LINKS.indication</span>(src, mesh, links) — answer, or periodic report in a mesh</li>
 <li><span class="tt">OPAL-DISCOVERY.set</span>(profile) — beacon aggressiveness (\(I_{\min}\), \(I_{\max}\), \(k\), \(\Delta\))</li>
 </ul></div>
 <div class="svc" id="svc-uds"><b>Service 2 — Unicast Data (UDS).</b> Delivers a frame to one neighbour, encrypted and authenticated under the pairwise key, from the very first frame. Reliability is chosen per frame.
@@ -250,9 +252,10 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <li><span class="tt">OPAL-UNITDATA.confirm</span>(status, attempts)</li>
 <li><span class="tt">OPAL-UNITDATA.indication</span>(src, proto, payload, quality)</li>
 </ul></div>
-<div class="svc" id="svc-gds"><b>Service 3 — Group Data (GDS).</b> Delivers a frame to every neighbour in range (public) or to the members of a group sharing a group key, in a single channel access.
+<div class="svc" id="svc-gds"><b>Service 3 — Group Data (GDS).</b> Delivers a frame to every neighbour in range (public) or to the members of a mesh in range, under the mesh key (Section&nbsp;<a href="#m-mesh">5.6</a>), in a single channel access.
 <ul>
-<li><span class="tt">OPAL-GROUPDATA.request</span>(group ∈ {public, G}, proto, payload, reliability ∈ {none, NACK, leader})</li>
+<li><span class="tt">OPAL-MESH.join</span>(\(K_M\)) → mesh id, <span class="tt">OPAL-MESH.leave</span>(mesh)</li>
+<li><span class="tt">OPAL-GROUPDATA.request</span>(group ∈ {public, mesh M}, proto, payload, reliability ∈ {none, NACK, leader})</li>
 <li><span class="tt">OPAL-GROUPDATA.indication</span>(src, group, proto, payload)</li>
 </ul></div>
 <div class="svc" id="svc-aps"><b>Service 4 — Service Advertisement (SAS).</b> Lets an application, IP or not, say what it offers in a few bytes that ride on the beacons at no extra channel access, so a neighbour knows what a node offers before exchanging any data. A service is named by the first bytes of a hash of its name, as in Wi-Fi Aware and DNS-SD.
@@ -285,19 +288,66 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <g class="ln dot"><line x1="400" y1="86" x2="8" y2="140"/><line x1="628" y1="86" x2="656" y2="140"/></g>
 <g class="bx"><rect x="8" y="140" width="64" height="34"/><rect x="72" y="140" width="52" height="34"/><rect x="124" y="140" width="120" height="34" class="fl"/><rect x="244" y="140" width="60" height="34"/><rect x="304" y="140" width="140" height="34" class="fl"/><rect x="444" y="140" width="140" height="34" class="fl2"/><rect x="584" y="140" width="72" height="34"/></g>
 <g text-anchor="middle" class="sm">
-<text x="40" y="161">ver · type</text><text x="98" y="161">flags · prio</text><text x="184" y="161">key / link id</text><text x="274" y="161">seq</text><text x="374" y="161">TLVs / proto</text><text x="514" y="161">ciphertext</text><text x="620" y="161">AEAD tag</text>
-<text x="40" y="190">1</text><text x="98" y="190">2</text><text x="184" y="190">32 (beacon) · 4 (data)</text><text x="274" y="190">4</text><text x="374" y="190">var., clear</text><text x="514" y="190">var.</text><text x="620" y="190">8–16</text>
+<text x="40" y="161">'OP' · ver · type</text><text x="98" y="161">flags · prio</text><text x="184" y="161">key / link id</text><text x="274" y="161">seq</text><text x="374" y="161">TLVs / proto</text><text x="514" y="161">ciphertext</text><text x="620" y="161">AEAD tag</text>
+<text x="40" y="190">3</text><text x="98" y="190">2</text><text x="184" y="190">32 (beacon) · 4 (data)</text><text x="274" y="190">4</text><text x="374" y="190">var., clear</text><text x="514" y="190">var.</text><text x="620" y="190">8–16</text>
 </g>
 <text x="8" y="214" class="sm it">field sizes in bytes; indicative</text>
 </svg>
-<figcaption>Indicative frame format. The outer envelope is ordinary 802.11, so every Wi-Fi station sets its NAV from the Duration field. Inside, a beacon carries the sender's full 32-byte public key and a random priority byte; data frames carry a 4-byte identifier specific to the link (Section&nbsp;5.3). Beacon TLVs (advertised services, presence) travel in clear; everything else is ciphertext.</figcaption>
+<figcaption>Indicative frame format. The outer envelope is ordinary 802.11, so every Wi-Fi station sets its NAV from the Duration field. Inside, a beacon carries the sender's full 32-byte public key and a random priority byte; data frames carry a 4-byte identifier specific to the link (Section&nbsp;<a href="#m-keys">5.4</a>). Beacon TLVs (Section&nbsp;<a href="#m-beacon">5.2</a>) travel in clear; everything else is ciphertext.</figcaption>
 </figure>
+
+<h3 id="m-beacon">Beacon format</h3>
+<p>A beacon is the frame that every neighbour reads, so its layout is part of the protocol, not of an implementation (Figure&nbsp;<a href="#f-beacon">5</a>). It has a fixed part of 44 bytes followed by a list of type–length–value elements. The fixed part holds what a receiver needs to place the sender: the magic <span class="tt">'OP'</span>, the protocol version and frame type in one byte, flags (bit 0: privacy extension on), the random priority byte used to break ties, the sender's 32-byte public key, from which its address and every pairwise key follow, a 32-bit sequence number, the services version, and the sender's home channel. All integers are big-endian.</p>
+<p>The TLVs carry everything else (Table&nbsp;<a href="#t-tlv">2</a>). Each is one type byte, one length byte and up to 255 bytes of value; order carries no meaning, and a receiver skips every type it does not know, which is how a version adds elements without breaking older nodes. Only the services, sent last, are budgeted against the frame size; when a beacon is full they wait for the next one, since the services version tells receivers that they missed something. TLVs travel in clear, except the body of a link report, which only the members of its mesh can read.</p>
+<p>The sequence number is one counter for all frames a node sends, so its gaps say nothing about lost beacons. A separate 16-bit beacon counter does: a receiver that sees it jump by \(g\) has missed \(g-1\) beacons. From these gaps each node keeps, per neighbour, the fraction of beacons it receives, the second half of the link-quality estimate next to the signal strength.</p>
+
+<figure class="wide" id="f-beacon">
+<svg viewBox="0 0 680 300" role="img" aria-label="Beacon layout: a 44-byte fixed part (magic, version and type, flags, priority, public key, sequence number, services version, home channel) followed by TLVs; a TLV is type, length, value; the mesh TLV carries a mesh identifier and a proof; the link report TLV carries a mesh identifier, an encrypted list of links and an authentication tag.">
+<text x="8" y="16" class="sm it">fixed part, 44 bytes</text><text x="514" y="16" class="sm it">TLVs, in clear</text>
+<g class="ln th"><line x1="8" y1="22" x2="510" y2="22"/><line x1="514" y1="22" x2="672" y2="22"/></g>
+<g class="bx"><rect x="8" y="28" width="44" height="34"/><rect x="52" y="28" width="52" height="34"/><rect x="104" y="28" width="44" height="34"/><rect x="148" y="28" width="40" height="34"/><rect x="188" y="28" width="170" height="34" class="fl"/><rect x="358" y="28" width="50" height="34"/><rect x="408" y="28" width="54" height="34"/><rect x="462" y="28" width="48" height="34"/><rect x="514" y="28" width="52" height="34" class="fl"/><rect x="566" y="28" width="52" height="34" class="fl"/><rect x="618" y="28" width="54" height="34" class="fl"/></g>
+<g text-anchor="middle" class="sm">
+<text x="30" y="49">'OP'</text><text x="78" y="49">ver·type</text><text x="126" y="49">flags</text><text x="168" y="49">prio</text><text x="273" y="49" class="bd">public key</text><text x="383" y="49">seq</text><text x="435" y="49">svc ver</text><text x="486" y="49">home ch</text><text x="540" y="49">TLV</text><text x="592" y="49">TLV</text><text x="645" y="49">…</text>
+<text x="30" y="77">2</text><text x="78" y="77">1</text><text x="126" y="77">1</text><text x="168" y="77">1</text><text x="273" y="77">32</text><text x="383" y="77">4</text><text x="435" y="77">2</text><text x="486" y="77">1</text>
+</g>
+<g class="ln dot"><line x1="514" y1="84" x2="188" y2="108"/><line x1="566" y1="84" x2="492" y2="108"/></g>
+<g class="bx"><rect x="188" y="108" width="52" height="30"/><rect x="240" y="108" width="52" height="30"/><rect x="292" y="108" width="200" height="30" class="fl"/></g>
+<g text-anchor="middle" class="sm"><text x="214" y="127">type</text><text x="266" y="127">len</text><text x="392" y="127">value</text><text x="214" y="152">1</text><text x="266" y="152">1</text><text x="392" y="152">len ≤ 255</text></g>
+<text x="8" y="186" class="sm bd">mesh (7)</text>
+<g class="bx"><rect x="96" y="172" width="34" height="26"/><rect x="130" y="172" width="34" height="26"/><rect x="164" y="172" width="90" height="26"/><rect x="254" y="172" width="90" height="26" class="fl2"/></g>
+<g text-anchor="middle" class="sm"><text x="113" y="189">7</text><text x="147" y="189">8</text><text x="209" y="189">mesh id (4)</text><text x="299" y="189">proof (4)</text></g>
+<text x="356" y="189" class="sm it">proof = HMAC(K<tspan dy="3" font-size="9">M</tspan><tspan dy="-3">, "opal-mesh" ‖ pub ‖ seq)</tspan></text>
+<text x="8" y="236" class="sm bd">report (8)</text>
+<g class="bx"><rect x="96" y="222" width="34" height="26"/><rect x="130" y="222" width="34" height="26"/><rect x="164" y="222" width="90" height="26"/><rect x="254" y="222" width="300" height="26" class="fl2"/><rect x="554" y="222" width="72" height="26"/></g>
+<g text-anchor="middle" class="sm"><text x="113" y="239">8</text><text x="147" y="239">len</text><text x="209" y="239">mesh id (4)</text><text x="404" y="239">CCM under K<tspan dy="3" font-size="9">M</tspan><tspan dy="-3">: count (1) · count × link (10)</tspan></text><text x="590" y="239">tag (8)</text></g>
+<text x="254" y="270" class="sm it">link = address (6) · RSSI (1) · % of beacons received (1) · age in 100 ms (2)</text>
+<text x="8" y="292" class="sm it">field sizes in bytes; dark: computed with the mesh key K<tspan dy="3" font-size="9">M</tspan></text>
+</svg>
+<figcaption>Beacon format. The fixed part identifies the sender and its state; everything else is a TLV that a receiver may skip. Two TLVs belong to meshes (Section&nbsp;<a href="#m-mesh">5.6</a>): a membership claim that only members can check, and a periodic link report that only members can read. The report's nonce is the sender's address, the beacon's sequence number and the letter M; its associated data is the sender's public key.</figcaption>
+</figure>
+
+<div class="tw wide" id="t-tlv">
+<table>
+<caption>Beacon TLVs. A receiver skips the types it does not know.</caption>
+<thead><tr><th>Type</th><th>Value (bytes)</th><th>Present</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td>1 service</td><td>service id (4) · data (≤ 32)</td><td>one per registered service</td><td>Service advertisement (§4, service 4)</td></tr>
+<tr><td>2 away</td><td>channel (1) · lease left in ms (4)</td><td>before leaving the social channel</td><td>Absence lease: neighbours keep the node and know where it is (§5.7)</td></tr>
+<tr><td>3 recognition</td><td>tag (8)</td><td>privacy extension on</td><td>Lets contacts recognise a rotated identity (§6)</td></tr>
+<tr><td>4 epoch</td><td>epoch number (4)</td><td>privacy extension on</td><td>The epoch the identity and the tag belong to (§6)</td></tr>
+<tr><td>5 seen</td><td>Bloom filter (16)</td><td>seen-filter option</td><td>Neighbours the sender hears; a node that finds itself missing answers at once</td></tr>
+<tr><td>6 beacon count</td><td>counter (2)</td><td>always</td><td>Gaps count the missed beacons: reception ratio per neighbour</td></tr>
+<tr><td>7 mesh</td><td>mesh id (4) · proof (4)</td><td>one per mesh joined</td><td>Membership, checkable only by members (§5.6)</td></tr>
+<tr><td>8 report</td><td>mesh id (4) · encrypted links · tag (8)</td><td>when due and another member is in range</td><td>The sender's link table, for the mesh only (§5.6)</td></tr>
+</tbody>
+</table>
+</div>
 
 <h3 id="m-disc">Discovery</h3>
 <p>Discovery rests on four rules.</p>
 <div class="env"><b>Rendezvous on one social channel.</b> All nodes listen on a common channel (channel 6 by default) whenever they are not on a lease elsewhere. Two nodes in range therefore never need to search for each other.</div>
 <div class="env"><b>Every frame is a beacon.</b> Every OPAL frame identifies its sender (full key or link identifier) and carries its services version. Overhearing any frame, data or control, is a discovery; there is no separate discovery phase.</div>
-<div class="env"><b>The newcomer speaks first, and is answered at once.</b> A node whose neighbourhood has just changed (boot, arrival, return from another channel) resets its beacon timer to \(I_{\min}\). A node that hears an unknown sender replies with its own beacon after a short random delay, so that mutual discovery completes in two frames, as in Figure&nbsp;<a href="#f-trickle">5</a>.</div>
+<div class="env"><b>The newcomer speaks first, and is answered at once.</b> A node whose neighbourhood has just changed (boot, arrival, return from another channel) resets its beacon timer to \(I_{\min}\). A node that hears an unknown sender replies with its own beacon after a short random delay, so that mutual discovery completes in two frames, as in Figure&nbsp;<a href="#f-trickle">6</a>.</div>
 <div class="env"><b>Trickle governs the steady state.</b> Beacon intervals follow Trickle [1]: the interval doubles from \(I_{\min}\) up to \(I_{\max}\) while the neighbourhood is stable, and a node suppresses its beacon when it has already heard \(k\) consistent ones in the current interval. Suppression makes the beacon load grow sublinearly with density. Following Whisper [14], the neighbourhood is <em>inconsistent</em> only when the neighbour set differs from the previous interval by more than \(\Delta\) nodes, or when a neighbour's services version changes; one node flickering at the edge of range then does not keep every timer at \(I_{\min}\).</div>
 
 <figure class="wide" id="f-trickle">
@@ -338,7 +388,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 
 <p>The cost of beaconing is easy to bound. An OFDM frame at 6&nbsp;Mb/s with an \(L\)-byte MPDU occupies</p>
 <div class="eq">$$T_{6} = 20\,\mu\text{s} + 4\,\mu\text{s}\left\lceil \frac{22 + 8L}{24} \right\rceil,$$</div>
-<p class="noind">so an 88-byte beacon (24-byte header, 32-byte key, a few TLVs, FCS) takes 144&nbsp;µs, against 896&nbsp;µs at 1&nbsp;Mb/s DSSS with a long preamble. Table&nbsp;<a href="#t-air">2</a> gives the load before suppression; DIFS and backoff add roughly 0.1&nbsp;ms per access.</p>
+<p class="noind">so an 88-byte beacon (24-byte header, 32-byte key, a few TLVs, FCS) takes 144&nbsp;µs, against 896&nbsp;µs at 1&nbsp;Mb/s DSSS with a long preamble. Table&nbsp;<a href="#t-air">3</a> gives the load before suppression; DIFS and backoff add roughly 0.1&nbsp;ms per access.</p>
 <div class="tw" id="t-air">
 <table>
 <caption>Airtime of an 88-byte beacon every 100 ms, without suppression.</caption>
@@ -364,8 +414,15 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 
 <h3 id="m-group">Group data and service advertisement</h3>
 <p><em>Advertised services.</em> Each registered service rides on beacons as a TLV: its identifier and a few bytes of data, such as a display name or a port. Each beacon carries a services version; a receiver that sees a new version takes the full set from the next beacon, or asks for it. A version change is an inconsistency in Trickle's sense, so changes propagate fast and stable state costs almost nothing.</p>
-<p><em>Group frames.</em> A group frame is sent once and received by every neighbour in range. Public frames are in clear, optionally signed; group frames are encrypted under a group key \(K_G\) whose distribution is an upper-layer matter. Because OPAL knows the link quality of every neighbour, the sender picks the highest rate that the weakest <em>intended</em> receiver can decode, instead of the lowest basic rate. Reliability is chosen per frame among three levels: none, for periodic state that refreshes itself; NACK, where receivers report only what is missing; and leader-based, where one designated receiver acknowledges, as in 802.11aa [9].</p>
+<p><em>Group frames.</em> A group frame is sent once and received by every neighbour in range. Public frames are in clear, optionally signed; group frames are encrypted under a mesh key \(K_M\) (Section&nbsp;<a href="#m-mesh">5.6</a>) whose distribution is an upper-layer matter. Because OPAL knows the link quality of every neighbour, the sender picks the highest rate that the weakest <em>intended</em> receiver can decode, instead of the lowest basic rate. Reliability is chosen per frame among three levels: none, for periodic state that refreshes itself; NACK, where receivers report only what is missing; and leader-based, where one designated receiver acknowledges, as in 802.11aa [9].</p>
 <p><em>Multi-recipient frames</em> (extension). A single frame carries several segments \(\langle \mathrm{lid}_i, \ell_i, \mathrm{AEAD}_{K_{A,i}}(m_i)\rangle\), each for a different neighbour under its own pairwise key. Small messages to \(N\) neighbours then cost one channel access instead of \(N\). Segments are not acknowledged by hardware; a receiver acknowledges in its next frame to the sender. A node without the extension skips segments whose identifier it does not know.</p>
+
+<h3 id="m-mesh">Meshes and link reports</h3>
+<p>By default the neighbourhood is flat: a neighbour is anyone in range. A <em>mesh</em> adds a second, closed relation on top of it: the set of nodes that hold a 16-byte key \(K_M\). It is named by a 4-byte identifier, the first bytes of \(\mathrm{SHA\text{-}256}(\text{"opal-gid"} \parallel K_M)\), and it is the group key of the group data service under another name: group frames to a mesh are encrypted under \(K_M\). A node may belong to several meshes; the first implementation keeps four.</p>
+<p><em>Finding the other members.</em> Members cannot be assumed to know each other in advance, so membership is advertised. Each beacon carries, per mesh joined, the mesh identifier and a 4-byte proof, an HMAC under \(K_M\) of the sender's public key and the beacon's sequence number. A node holding the same key checks the proof and marks the sender as a member of that mesh; to anyone else the TLV is opaque, and copying it into another beacon fails because the proof is bound to the sender's key. The proof costs 10 bytes per mesh in every beacon.</p>
+<p><em>Mesh traffic only when it has an audience.</em> Anything a node sends to a mesh as such, beyond the membership claim, is sent only while at least one other verified member is in range and on the social channel. A node alone in its mesh pays for its membership claim and nothing else.</p>
+<p><em>Link tables.</em> The neighbour table is the most useful thing a node can tell its peers: who it hears, how loudly, and how reliably. OPAL exposes it in two ways. On request, a node asks a neighbour for its table over their encrypted link and receives it as a list of links (address, RSSI, percentage of beacons received, age). A node answers members of a common mesh and its recognised contacts by default; it can be set to answer nobody or everybody, since a link table reveals who is around. Periodically, and off by default, a node adds a link report to its beacons for each mesh that has another member in range, encrypted under that mesh's key: the members then learn every node's table without asking, at the cost of one channel access that a beacon was going to pay anyway. A due report forces a beacon even when Trickle would suppress it. Collecting tables from several nodes gives a matrix of who hears whom: two-hop knowledge that a routing layer above can use, and that opportunistic retransmission (§5.8) can use to choose its relays.</p>
+<p>Mesh identifiers are fixed for the life of the key, so they make a node linkable across privacy epochs. Rotating them as the identities rotate is left for later (Section&nbsp;<a href="#s-open">10</a>).</p>
 
 <h3 id="m-chan">Channel management</h3>
 <p>The social channel is a meeting place, not a workplace. Nodes discover each other, agree on rendezvous and exchange small frames there; anything large or long-lived moves elsewhere. When only two nodes share the social channel and it is quiet, they simply stay.</p>
@@ -380,7 +437,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <li>B accepts. Each node's last beacon on the social channel announces <em>away until T, on channel c</em>, so neighbours hold their frames instead of losing them.</li>
 <li>Both switch, transfer at full rate, and return when done or when the lease expires. The lease is the safety net: if one side vanishes, the other comes back on its own.</li>
 </ol>
-<p><em>Clusters.</em> When several nodes exchange heavily, they form a cluster on a separate channel. A cluster that leaves the social channel must not become invisible, and no single node must be able to make it invisible. OPAL combines an <em>ambassador</em> with independent <em>member visits</em> (Figure&nbsp;<a href="#f-cluster">6</a>).</p>
+<p><em>Clusters.</em> When several nodes exchange heavily, they form a cluster on a separate channel. A cluster that leaves the social channel must not become invisible, and no single node must be able to make it invisible. OPAL combines an <em>ambassador</em> with independent <em>member visits</em> (Figure&nbsp;<a href="#f-cluster">7</a>).</p>
 <div class="env"><b>Ambassador.</b> One member, rotating, stays on the social channel and beacons on behalf of the cluster: its channel, members and their public keys. A newcomer learns the whole cluster from one beacon and can pre-derive every pairwise key, arriving on the cluster channel with 0-RTT links.</div>
 <div class="env"><b>Member visits.</b> Every member also returns to the social channel at random phases and beacons itself. Discovery of each member never depends on the ambassador: if the ambassador lies or stays silent, discovery degrades to the visit interval instead of failing. Visits double as audits: a member that hears on the social channel a node the ambassador did not report flags an inconsistency, shortens its interval and triggers a rotation.</div>
 <p>Visit intervals adapt to density and dynamics. With \(N\) members visiting at independent uniform phases over an interval \(I\), the expected wait until the next visit is \(I/(N+1)\). Fixing a target ambassador-independent latency \(L^\star\) gives</p>
@@ -414,7 +471,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 
 <h3 id="m-ack">Acknowledgements and opportunistic retransmission</h3>
 <p>Acknowledged unicast uses short ACKs sent at a low, robust rate, so that the acknowledgement is not the weak point of the exchange. In the first implementation the ACK is the 802.11 hardware ACK, the only one that meets SIFS timing on stock silicon; software acknowledgements would have to contend for the channel and would cost an order of magnitude more time. A custom L1 frees this choice.</p>
-<p>Because every node listens continuously, every node overhears its neighbours' data and their acknowledgements. The <em>opportunistic retransmission</em> extension exploits this [10]: a neighbour R that overhears a frame from S to D, and does not hear D's acknowledgement, retransmits the frame on S's behalf after a backoff that shrinks with the quality of its own link to D (Figure&nbsp;<a href="#f-oppo">7</a>). Related designs include ExOR [11] and MORE [12], which operate at the routing layer; here the scope is one hop. Two properties make the extension cheap in OPAL. The relay forwards the ciphertext unchanged and needs no key: only D can read or authenticate the frame. And D already discards duplicates through its replay window, which covers the case where the data arrived but the ACK was lost. Nodes without the extension simply never act as relays.</p>
+<p>Because every node listens continuously, every node overhears its neighbours' data and their acknowledgements. The <em>opportunistic retransmission</em> extension exploits this [10]: a neighbour R that overhears a frame from S to D, and does not hear D's acknowledgement, retransmits the frame on S's behalf after a backoff that shrinks with the quality of its own link to D (Figure&nbsp;<a href="#f-oppo">8</a>). Related designs include ExOR [11] and MORE [12], which operate at the routing layer; here the scope is one hop. Two properties make the extension cheap in OPAL. The relay forwards the ciphertext unchanged and needs no key: only D can read or authenticate the frame. And D already discards duplicates through its replay window, which covers the case where the data arrived but the ACK was lost. Nodes without the extension simply never act as relays.</p>
 
 <figure class="wide" id="f-oppo">
 <svg viewBox="0 0 680 250" data-loop="9" data-poster="62" role="img" aria-label="Opportunistic retransmission: S sends to D and the frame is lost; neighbour R overheard it, sees no acknowledgement, backs off and retransmits the same ciphertext; D acknowledges and S, hearing the ACK, cancels its own retry.">
@@ -455,7 +512,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <h3>Recognising trusted contacts</h3>
 <p>Rotation would make every friend a stranger at every epoch. The extension therefore gives each node a recognition key \(R_A = H(S_0, \texttt{"recog"})\), derived once and never ratcheted, which it shares only with trusted contacts, over an upper-layer channel and inside an encrypted link. Each beacon carries a recognition tag</p>
 <div class="eq">$$\tau_A(e) = \mathrm{trunc}_{64}\big(H(R_A,\, e,\, P_A(e))\big).$$</div>
-<p class="noind">To a stranger the tag is a fresh random value every epoch. A contact precomputes, for each of its contacts, the tags of the current and next epoch and keeps them in a hash table, so a beacon is recognised in constant time. The neighbour indication then carries the contact identity, and the upper layer resumes its session at once with the new key (Figure&nbsp;<a href="#f-priv">8</a>).</p>
+<p class="noind">To a stranger the tag is a fresh random value every epoch. A contact precomputes, for each of its contacts, the tags of the current and next epoch and keeps them in a hash table, so a beacon is recognised in constant time. The neighbour indication then carries the contact identity, and the upper layer resumes its session at once with the new key (Figure&nbsp;<a href="#f-priv">9</a>).</p>
 <p>The tag binds the epoch key, so a replayed tag announces a key the attacker cannot use: the first AEAD frame fails and the false presence lasts one beacon. \(R_A\) reveals nothing about \(S_e\), so sharing it never exposes a private key. Revoking a contact means drawing a new \(R_A\) and sharing it with the remaining contacts. Within an epoch a node remains linkable, as it must be for 0-RTT links to work; \(T_{\mathrm{step}}\) trades privacy against the cost of re-deriving links, and 15 minutes is proposed as a default.</p>
 
 <figure class="wide" id="f-priv">
@@ -485,15 +542,15 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <p>The extension needs no negotiation. A node without it sees an extended node as a new neighbour at each epoch, derives a fresh link from one beacon and ignores the tag. An extended node talking to a node without the extension simply finds a key that never rotates. Two extended contacts recognise each other across every epoch. The only global parameters are \(T_0\) and \(T_{\mathrm{step}}\), which must be common to all nodes that want to rotate together.</p>
 
 <h2 id="s-modules">Extensions summary</h2>
-<p>Table&nbsp;<a href="#t-mod">3</a> sums up the three extensions. Each is optional and interoperates with nodes that lack it, so a minimal implementation can start without any of them.</p>
+<p>Table&nbsp;<a href="#t-mod">4</a> sums up the three extensions. Each is optional and interoperates with nodes that lack it, so a minimal implementation can start without any of them.</p>
 <div class="tw wide" id="t-mod">
 <table>
 <caption>Extensions. Each one interoperates with nodes that lack it.</caption>
 <thead><tr><th>Extension</th><th>What it adds</th><th>Cost</th><th>Without it</th></tr></thead>
 <tbody>
 <tr><td>Privacy (§6)</td><td>Unlinkable epochs, forward secrecy, recognition of contacts</td><td>One link re-derivation per neighbour per epoch; an 8-byte tag per beacon</td><td>Long-lived key; node recognisable by anyone</td></tr>
-<tr><td>Opportunistic retransmission (§5.6)</td><td>One-hop recovery by overhearing neighbours</td><td>Buffering of overheard frames; extra transmissions when ACKs are lost</td><td>Sender retries alone</td></tr>
-<tr><td>Multi-recipient frames (§5.4)</td><td>One channel access for small messages to many neighbours</td><td>No hardware ACK; acknowledgement piggybacked later</td><td>One unicast per neighbour</td></tr>
+<tr><td>Opportunistic retransmission (§5.8)</td><td>One-hop recovery by overhearing neighbours</td><td>Buffering of overheard frames; extra transmissions when ACKs are lost</td><td>Sender retries alone</td></tr>
+<tr><td>Multi-recipient frames (§5.5)</td><td>One channel access for small messages to many neighbours</td><td>No hardware ACK; acknowledgement piggybacked later</td><td>One unicast per neighbour</td></tr>
 </tbody>
 </table>
 </div>
@@ -520,6 +577,8 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <li>Calibration of \(\theta_T\) and \(\theta_\rho\) on real hardware, including channel switch time.</li>
 <li>Epoch length \(T_{\mathrm{step}}\), clock tolerance at epoch boundaries, and the length of the boundary silence.</li>
 <li>Capability flags and the negotiation of optional extensions between versions.</li>
+<li>Mesh identifiers that rotate with the privacy epochs, so that membership stops being a stable mark; and how many meshes a beacon can afford.</li>
+<li>Link reports for more than 24 neighbours, which one TLV cannot hold: split across beacons, or only the best links.</li>
 <li>IPv4 addresses take 24 bits of a hash and can collide in a large neighbourhood; whether IPv4 should remain at all, or IPv6 alone be specified.</li>
 <li>Whether the host interface should be standardised alongside OPAL, as Bluetooth's HCI is, so dongles from different vendors serve the same host software.</li>
 </ol>
@@ -649,7 +708,7 @@ const paginate = () => {
     no++;
     page = document.createElement('section');
     page.className = 'page';
-    page.innerHTML = `<div class="hdr">${no > 1 ? '<i>OPAL: an opportunistic ad-hoc link layer</i><span>Draft v0.2</span>' : ''}</div><div class="top"></div><div class="cols"><div class="col"></div><div class="col"></div></div><div class="ftr">${no}</div>`;
+    page.innerHTML = `<div class="hdr">${no > 1 ? '<i>OPAL: an opportunistic ad-hoc link layer</i><span>Draft v0.3</span>' : ''}</div><div class="top"></div><div class="cols"><div class="col"></div><div class="col"></div></div><div class="ftr">${no}</div>`;
     book.appendChild(page);
     cols = [...page.querySelectorAll('.col')];
     ci = 0;

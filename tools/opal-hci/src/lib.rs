@@ -130,6 +130,19 @@ pub struct Nbr {
     pub away_ms: u32,
     pub contact: i8,
     pub contact_name: String,
+    /// % of its beacons received (0 from firmware before link reports)
+    pub ratio: u8,
+    /// meshes it proved membership of: bit k-1 = mesh slot k
+    pub meshes: u8,
+}
+
+/// One link of a neighbour's table (LINKS.ind).
+#[derive(Clone, Debug)]
+pub struct Link {
+    pub addr: Addr,
+    pub rssi: i8,
+    pub ratio: u8,
+    pub age_ms: u32,
 }
 
 pub const NBR_NEW: u8 = 0;
@@ -143,11 +156,15 @@ pub const NBR_PRESENT: u8 = 0xFF;
 pub enum Event {
     Conf { tag: u16, delivered: bool },
     UnitData { src: Addr, rssi: i8, proto: u16, sdu: Vec<u8> },
-    Group { src: Addr, rssi: i8, public: bool, proto: u16, sdu: Vec<u8> },
+    Group { src: Addr, rssi: i8, public: bool, scope: u8, proto: u16, sdu: Vec<u8> },
     Nbr(Nbr),
     Svc { addr: Addr, services: Vec<(u32, Vec<u8>)> },
     Chan { rendezvous: bool, channel: u8, lease_ms: u32, peer: Addr },
     Contact { index: u8, name: String, from: Addr },
+    /// A neighbour's link table: scope 0 answers NBR.QUERY (None: refused), scope k a periodic report in mesh k.
+    Links { from: Addr, scope: u8, links: Option<Vec<Link>> },
+    /// The controller (re)started: attach and register again. Reason: ESP-IDF esp_reset_reason_t.
+    Boot { reason: u8 },
     Unknown(u8),
 }
 
@@ -211,7 +228,10 @@ pub fn parse_event(p: &[u8]) -> Event {
     match p[0] {
         0x81 => Event::Conf { tag: r.u16(), delivered: r.u8() != 0 },
         0x82 => Event::UnitData { src: r.addr(), rssi: r.i8(), proto: r.u16be(), sdu: r.rest().to_vec() },
-        0x83 => Event::Group { src: r.addr(), rssi: r.i8(), public: r.u8() == 0, proto: r.u16be(), sdu: r.rest().to_vec() },
+        0x83 => {
+            let (src, rssi, scope) = (r.addr(), r.i8(), r.u8());
+            Event::Group { src, rssi, public: scope == 0, scope, proto: r.u16be(), sdu: r.rest().to_vec() }
+        }
         0x84 => Event::Nbr(Nbr {
             event: r.u8(),
             slot: r.u8(),
@@ -224,6 +244,8 @@ pub fn parse_event(p: &[u8]) -> Event {
             away_ms: r.u32(),
             contact: r.i8(),
             contact_name: r.string(),
+            ratio: r.u8(),
+            meshes: r.u8(),
         }),
         0x85 => {
             let addr = r.addr();
@@ -238,6 +260,14 @@ pub fn parse_event(p: &[u8]) -> Event {
         }
         0x86 => Event::Chan { rendezvous: r.u8() != 0, channel: r.u8(), lease_ms: r.u32(), peer: r.addr() },
         0x87 => Event::Contact { index: r.u8(), name: r.string(), from: r.addr() },
+        0x8A => Event::Boot { reason: r.u8() },
+        0x89 => {
+            let (from, scope, n) = (r.addr(), r.u8(), r.u8());
+            let links = (n != 0xFF).then(|| {
+                (0..n).map(|_| Link { addr: r.addr(), rssi: r.i8(), ratio: r.u8(), age_ms: r.u32() }).collect()
+            });
+            Event::Links { from, scope, links }
+        }
         c => Event::Unknown(c),
     }
 }
@@ -290,6 +320,10 @@ pub mod op {
     pub const CONFIG_GET: u8 = 0x12;
     pub const CONFIG_SET: u8 = 0x13;
     pub const CONFIG_RESET: u8 = 0x14;
+    pub const NBR_QUERY: u8 = 0x15;
+    pub const MESH_JOIN: u8 = 0x16;
+    pub const MESH_LEAVE: u8 = 0x17;
+    pub const MESH_LIST: u8 = 0x18;
     pub const OTA_BEGIN: u8 = 0x30;
     pub const OTA_DATA: u8 = 0x31;
     pub const OTA_END: u8 = 0x32;

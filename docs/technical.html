@@ -119,7 +119,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <g class="bx"><rect x="132" y="22" width="332" height="30" class="fl"/><rect x="132" y="58" width="332" height="26"/><rect x="132" y="90" width="332" height="26"/><rect x="132" y="122" width="332" height="40" class="fl2"/>
 <rect x="476" y="22" width="84" height="140" class="fl"/><rect x="572" y="22" width="84" height="140"/></g>
 <g text-anchor="middle">
-<text x="298" y="42">applications: nc, ssh, opal-tui, the app</text>
+<text x="298" y="42">applications: nc, ssh, opal, the app</text>
 <text x="298" y="76" class="sm">TCP · UDP</text>
 <text x="298" y="108" class="sm">IPv4 · IPv6 (the host's own stack)</text>
 <text x="298" y="139" class="bd">IP-over-OPAL adaptation</text><text x="298" y="154" class="sm it">TUN opal-xxxx · resolution from S1 · spoof check</text>
@@ -152,7 +152,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 </figure>
 
 <h2 id="s-rules">Scope and rules</h2>
-<p>This paper describes version 1 of the implementation: the C11 core in <span class="tt">components/opal</span>, the ESP-IDF firmware in <span class="tt">firmware/opal_node</span>, the Linux daemon <span class="tt">opald</span>, the Rust library <span class="tt">opal-hci</span>, the terminal client <span class="tt">opal-tui</span> and the Android test app. Four rules shape the design and are applied everywhere below.</p>
+<p>This paper describes version 1 of the implementation: the C11 core in <span class="tt">components/opal</span>, the ESP-IDF firmware in <span class="tt">firmware/opal_node</span>, the Linux daemon <span class="tt">opald</span>, the Rust library <span class="tt">opal-hci</span>, the command-line tool and messenger <span class="tt">opal</span> and the Android test app. Four rules shape the design and are applied everywhere below.</p>
 <div class="env"><b>Rule 1 — strict layering.</b> A layer offers services through primitives: requests go down, confirmations and indications come up. A layer never reads the content of the data units it carries.</div>
 <div class="env"><b>Rule 2 — explicit multiplexing.</b> Every data unit handed to the link layer carries a 16-bit protocol identifier. Nothing is ever recognised by its first bytes.</div>
 <div class="env"><b>Rule 3 — cross-layer information goes through a service.</b> The IP adaptation needs the neighbours' keys to compute their addresses; it reads them from the discovery service, the way SLAAC reads a MAC address from an interface.</div>
@@ -166,10 +166,10 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <caption>Link-layer services and their primitives (↓ request, ↑ confirmation or indication). SDUs are at most 1440 bytes.</caption>
 <thead><tr><th>Service</th><th>Primitives</th><th>Properties</th></tr></thead>
 <tbody>
-<tr><td><b>S1</b> Neighbour discovery</td><td>↑ <span class="tt">NBR.ind</span>(event, addr, pub, rssi) · ↓ <span class="tt">NBR.list</span></td><td>Events new, updated, away, back, lost. Trickle-paced beacons with a seen filter; <span class="tt">pub</span> is the X25519 key that also keys the links.</td></tr>
+<tr><td><b>S1</b> Neighbour discovery</td><td>↑ <span class="tt">NBR.ind</span>(event, addr, pub, rssi, ratio, meshes) · ↓ <span class="tt">NBR.list</span> · ↓ <span class="tt">NBR.query</span>(addr) · ↑ <span class="tt">LINKS.ind</span>(src, scope, links)</td><td>Events new, updated, away, back, lost. Trickle-paced beacons with a seen filter; <span class="tt">pub</span> is the X25519 key that also keys the links. A neighbour's own table is read over the encrypted link (answered to mesh members and contacts by default), or received every <span class="tt">link_report_s</span> seconds in the beacons of a common mesh (off by default).</td></tr>
 <tr><td><b>S2</b> Service advertisement</td><td>↓ <span class="tt">SVC.register</span>(id, data), <span class="tt">SVC.withdraw</span>(id), <span class="tt">SVC.subscribe</span>(id) · ↑ <span class="tt">SVC.ind</span>(addr, services)</td><td>Up to 8 services of 32 bytes, 120 bytes of beacon in all. A change resets Trickle, so it spreads within tens of milliseconds.</td></tr>
 <tr><td><b>S3</b> Public group data</td><td>↓ <span class="tt">GROUP.req</span>(public, proto, sdu) · ↑ <span class="tt">GROUP.ind</span>(src, proto, sdu, rssi)</td><td>One frame to every neighbour in range; sent once, in clear.</td></tr>
-<tr><td><b>S4</b> Keyed group data</td><td>↓ <span class="tt">GROUP.key</span>(K), <span class="tt">GROUP.req</span>(keyed, proto, sdu) · ↑ <span class="tt">GROUP.ind</span></td><td>AES-CCM under a key shared by the members; distributing it is an upper-layer matter.</td></tr>
+<tr><td><b>S4</b> Mesh group data</td><td>↓ <span class="tt">MESH.join</span>(K) → slot, id · <span class="tt">MESH.leave</span>(slot) · <span class="tt">GROUP.req</span>(slot, proto, sdu) · ↑ <span class="tt">GROUP.ind</span></td><td>Up to four meshes; AES-CCM under each mesh key; members find each other through a proof in the beacons. Keys are kept across reboots; distributing them is an upper-layer matter.</td></tr>
 <tr><td><b>S5</b> Unicast data</td><td>↓ <span class="tt">UNITDATA.req</span>(dst, proto, sdu) · ↑ <span class="tt">UNITDATA.conf</span>(tag, delivered), <span class="tt">UNITDATA.ind</span>(src, proto, sdu, rssi)</td><td>Encrypted per link from the first frame, no handshake; MAC acknowledgement and retries.</td></tr>
 </tbody></table></div>
 
@@ -210,22 +210,12 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <div class="eq">$$K_{AB} \,\|\, \mathrm{lid}_{AB} = \mathrm{HKDF}(s,\, X25519(a, P_B),\, \texttt{opal-link-v1}),$$</div>
 <p class="noind">with the locally administered bit set in the address, \(s = P_{\min} \| P_{\max}\) the two public keys sorted to form the salt, a 16-byte AES-CCM key and a 4-byte link identifier. Sequence numbers in a 64-frame window reject replays.</p>
 
-<div class="tw" id="t-tlv">
-<table>
-<caption>Beacon TLVs.</caption>
-<thead><tr><th>Type</th><th>Content</th></tr></thead>
-<tbody>
-<tr><td>1 SVC</td><td>service id (4), data (≤ 32)</td></tr>
-<tr><td>2 AWAY</td><td>channel, remaining ms: absent on a rendezvous</td></tr>
-<tr><td>3 RECOG</td><td>8-byte tag a contact recognises (privacy)</td></tr>
-<tr><td>4 EPOCH</td><td>current epoch number (privacy)</td></tr>
-<tr><td>5 SEEN</td><td>128-bit Bloom filter of the neighbours heard</td></tr>
-</tbody></table></div>
+<p><em>Beacons.</em> The beacon layout and every TLV are protocol, not implementation, so they are specified in the yellow paper (Section&nbsp;5.2 there, Figure&nbsp;5 and Table&nbsp;2). Implementation choices that the format leaves open: the reception ratio is an exponentially weighted average of beacon-counter gaps, weight 1/8, each missed beacon decaying it once, and a jump of more than 1000 is taken as a restart; a link report in a beacon holds at most 24 links (the TLV length is one byte), an answer to a query at most 140; mesh membership is checked on every beacon, and reports are decrypted only from senders already proved members. The seen filter is a 128-bit Bloom filter with two hash positions taken from the address.</p>
 
 <h2 id="s-hci">Host–controller interface</h2>
 <p>The controller runs everything from the link layer down; the host runs everything above. Between them, the OPAL HCI carries exactly the primitives of Table&nbsp;<a href="#t-svc">1</a>, in binary, plus a few controller commands. The model is Bluetooth's HCI, and the reasoning is the same: the timing-critical part stays on the radio, and the host needs no driver, only a serial port. Every operating system already has one for USB CDC-ACM, Android included.</p>
 <p><em>Framing.</em> Each packet travels as <span class="tt">0x00 COBS(packet) 0x00</span>. Consistent overhead byte stuffing removes every zero from the packet, so a zero always starts a new one; a reader that loses bytes resynchronises at the next zero, and human-readable text, which never contains a zero, can share the port. Integers are little-endian, except the fields copied to or from the air as they are (protocol and service identifiers), which keep network order.</p>
-<p><em>Packet classes.</em> Codes 0x01–0x3F are commands, each with a sequence byte and answered by one response; 0x40 and 0x41 are the two data requests; codes from 0x80 up come from the controller: the response, the data confirmation and indications, and the events of S1, S2 and channel coordination (Table&nbsp;<a href="#t-hci">3</a>).</p>
+<p><em>Packet classes.</em> Codes 0x01–0x3F are commands, each with a sequence byte and answered by one response; 0x40 and 0x41 are the two data requests; codes from 0x80 up come from the controller: the response, the data confirmation and indications, and the events of S1, S2 and channel coordination (Table&nbsp;<a href="#t-hci">2</a>).</p>
 
 <div class="tw" id="t-hci">
 <table>
@@ -237,10 +227,11 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <tr><td>0x09–0x0D</td><td>CHAN.RENDEZVOUS, CHAN.END (testing); PRIV.SET; TIME.SET; CONTACT.SHARE</td></tr>
 <tr><td>0x0E–0x11</td><td>NAME.SET, STATS, RADIO, DISCOVERY (testing)</td></tr>
 <tr><td>0x12–0x14</td><td>CONFIG.GET, SET, RESET</td></tr>
+<tr><td>0x15–0x18</td><td>NBR.QUERY; MESH.JOIN, LEAVE, LIST</td></tr>
 <tr><td>0x30–0x34</td><td>OTA.BEGIN, DATA, END, ABORT; REBOOT</td></tr>
 <tr><td>0x40, 0x41</td><td>UNITDATA.req (tag, dst, proto, sdu), GROUP.req</td></tr>
 <tr><td>0x80, 0x81</td><td>RSP (op, seq, status, result), UNITDATA.conf</td></tr>
-<tr><td>0x82–0x88</td><td>UNITDATA.ind, GROUP.ind, NBR.ind, SVC.ind, CHAN.ind, CONTACT.ind, FLOW.ind</td></tr>
+<tr><td>0x82–0x8A</td><td>UNITDATA.ind, GROUP.ind, NBR.ind, SVC.ind, CHAN.ind, CONTACT.ind, FLOW.ind, LINKS.ind, BOOT.ind</td></tr>
 </tbody></table></div>
 
 <p><em>Flow control.</em> The USB-Serial-JTAG peripheral of both chips drops bytes when its receive buffer is full; USB gives no backpressure. Data requests therefore use credits, as in Bluetooth: INFO announces how many the host may have outstanding (8, which fill the 16&nbsp;KB buffer with full packets), and FLOW.ind returns them. The controller takes a request from its buffer only when the radio queue has room, so a full radio holds the credits, the host's write blocks, and the backpressure reaches the host's IP stack instead of losing segments inside the dongle (Figure&nbsp;<a href="#f-credits">3</a>). Commands need no credit: the host waits for each response.</p>
@@ -276,7 +267,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <p><em>Control plane.</em> It multiplexes the HCI on a Unix stream socket, <span class="tt">/run/opal/opal-2abc.sock</span>, speaking the same COBS-framed packets as USB. Clients send commands and get their own responses; opald answers ATTACH itself, renumbers the tags of data requests so two clients never mix confirmations, keeps service subscriptions per client, sends link events to every client, and keeps IP data for itself. The same client code opens a serial port or a socket. This is the split Wi-Fi has on Linux, with sockets for data and <span class="tt">nl80211</span> or <span class="tt">wpa_supplicant</span>'s control socket for the link: an application that only moves data needs nothing but sockets, and one that wants to know who is around opens the control socket.</p>
 
 <figure id="f-opald">
-<svg viewBox="0 0 330 292" role="img" aria-label="opald owns the dongle's serial port. It exposes a TUN interface to the kernel's IP stack, used by ordinary applications, and a Unix socket used by control clients such as opal-tui and opal_hci.py.">
+<svg viewBox="0 0 330 292" role="img" aria-label="opald owns the dongle's serial port. It exposes a TUN interface to the kernel's IP stack, used by ordinary applications, and a Unix socket used by control clients such as opal and opal_hci.py.">
 <rect class="bx fl2" x="110" y="252" width="110" height="32"/><text x="165" y="272" text-anchor="middle" class="sm">dongle (controller)</text>
 <line class="ln" x1="165" y1="252" x2="165" y2="222"/><text x="172" y="240" class="sm it">USB, HCI</text>
 <rect class="bx" x="20" y="128" width="290" height="94" style="stroke-width:1.4"/><text x="30" y="144" class="bd">opald</text><text x="300" y="144" text-anchor="end" class="sm it">one per dongle</text>
@@ -288,17 +279,17 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <line class="ln" x1="96" y1="70" x2="96" y2="44"/>
 <rect class="bx" x="32" y="14" width="128" height="30"/><text x="96" y="33" text-anchor="middle" class="sm">nc, ssh, iperf3, …</text>
 <g class="bx"><rect x="170" y="70" width="128" height="30"/><rect x="170" y="14" width="128" height="30"/></g>
-<text x="234" y="89" text-anchor="middle" class="sm">opal-tui: events</text><text x="234" y="33" text-anchor="middle" class="sm">opal_hci.py: settings</text>
+<text x="234" y="89" text-anchor="middle" class="sm">opal: nodes, events</text><text x="234" y="33" text-anchor="middle" class="sm">opal_hci.py: settings</text>
 <line class="ln" x1="234" y1="70" x2="234" y2="44"/>
 </svg>
-<figcaption>opald: a data plane (a TUN interface for the kernel's IP stack) and a control plane (a socket that multiplexes the HCI for any number of clients). opal-tui uses both: sockets for messages, the control socket for neighbours and names.</figcaption>
+<figcaption>opald: a data plane (a TUN interface for the kernel's IP stack) and a control plane (a socket that multiplexes the HCI for any number of clients). The <span class="tt">opal</span> messenger uses both: sockets for messages, the control socket for neighbours and names; its command-line side (<span class="tt">opal get nodes</span>, <span class="tt">opal describe</span>, <span class="tt">opal watch</span>) uses only the control socket.</figcaption>
 </figure>
 
 <p><em>Android.</em> An app cannot create a network interface, but a VPN service can. <span class="tt">OpalVpnService</span> owns the USB link and a TUN whose routes cover only the OPAL prefixes, so all other traffic keeps using the phone's usual networks. Android does not route multicast through a VPN, so the service builds and parses the chat's group datagrams (UDP to <span class="tt">ff02::1</span>) itself. The control plane is in-process: the app's views read link events from the same object that owns the HCI.</p>
 
 <h2 id="s-ip">IP over OPAL</h2>
 <p>The adaptation plays the part RFC 2464 plays for Ethernet. Its decisions follow from Rule&nbsp;3: everything it needs about a neighbour, it computes from the discovery service, so nothing of IP's own neighbour machinery goes on the air.</p>
-<div class="env"><b>Addresses from the key.</b> Every node derives its addresses from its public key, not from its link address (Table&nbsp;<a href="#t-addr">4</a>). They are as stable as the key: fixed without the privacy extension, rotating with it, and a rotation is then simply an address change.</div>
+<div class="env"><b>Addresses from the key.</b> Every node derives its addresses from its public key, not from its link address (Table&nbsp;<a href="#t-addr">3</a>). They are as stable as the key: fixed without the privacy extension, rotating with it, and a rotation is then simply an address change.</div>
 <div class="env"><b>Resolution without ARP or Neighbor Discovery.</b> A neighbour's addresses are computed from the key in its NBR.ind, and opald installs a host route for each (<span class="tt">/128</span> and <span class="tt">/32</span>). Router solicitations, MLD and IGMP are dropped; the interface sets <span class="tt">addr_gen_mode</span> so the kernel invents no address of its own.</div>
 <div class="env"><b>Mapping.</b> Unicast goes to S5 with proto 0x86DD or 0x0800; multicast and broadcast go to S3, public group. The MTU is the link's, 1440 bytes.</div>
 <div class="env"><b>Spoof check.</b> A packet is accepted only if its source address derives from the key of the neighbour that sent the frame, which the link layer has authenticated. An IP address on OPAL is therefore as hard to forge as the key it comes from.</div>
@@ -315,7 +306,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <p>The ULA prefix spells "OPAL" in its global identifier. The IPv4 space is 24 bits, enough for a neighbourhood but not collision-free at scale, and it can overlap a LAN that uses 10/8; IPv6 is the address family to rely on.</p>
 
 <h2 id="s-ctl">Settings and firmware update</h2>
-<p><em>Runtime settings.</em> What can change without recompiling is a setting, read and written over the HCI and kept in the controller's flash (Table&nbsp;<a href="#t-set">5</a>). CONFIG.GET returns each one with its range, default and whether it needs a reboot, so a host lists them instead of hard-coding them. What decides which code is compiled in, the privacy extension, rendezvous and the seen filter, stays a build option.</p>
+<p><em>Runtime settings.</em> What can change without recompiling is a setting, read and written over the HCI and kept in the controller's flash (Table&nbsp;<a href="#t-set">4</a>). CONFIG.GET returns each one with its range, default and whether it needs a reboot, so a host lists them instead of hard-coding them. What decides which code is compiled in, the privacy extension, rendezvous and the seen filter, stays a build option.</p>
 
 <div class="tw" id="t-set">
 <table>
@@ -329,6 +320,8 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <tr><td>trickle_imax_ms</td><td>10–60000</td><td class="n">1000</td></tr>
 <tr><td>trickle_k / trickle_delta</td><td>0–16</td><td class="n">2 / 1</td></tr>
 <tr><td>privacy_epoch_s</td><td>10–86400</td><td class="n">900</td></tr>
+<tr><td>nbr_report</td><td>0 nobody, 1 mesh members and contacts, 2 anyone</td><td class="n">1</td></tr>
+<tr><td>link_report_s</td><td>0 (off)–3600</td><td class="n">0</td></tr>
 </tbody></table></div>
 
 <p><em>Firmware update.</em> The flash holds two application slots. A host writes the image into the slot that is not running, 1&nbsp;KB per command, each response giving the next offset to send; it ends with the image's SHA-256, which the controller checks before marking the new slot bootable (Figure&nbsp;<a href="#f-ota">5</a>). The new image starts <em>pending verification</em>: it becomes permanent when it receives its first HCI command, which proves that the USB link works, or after two minutes; a crash before that returns the bootloader to the old image. An 834&nbsp;KB image takes 5 to 7 seconds from the phone. On both chips the USB link survives the software reset, so the host attaches again on the same port rather than waiting for a new device.</p>
@@ -349,7 +342,7 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 </figure>
 
 <h2 id="s-apps">Applications</h2>
-<p>The test applications, <span class="tt">opal-tui</span> on the PC and the Android app, are ordinary IP programs that also listen to the control plane. They speak the same small protocol (Table&nbsp;<a href="#t-app">6</a>). Nothing in it is specific to OPAL: the same programs would chat with any IP host. What OPAL adds is above and below it: names and statuses travel as service advertisements, so a neighbour is named the moment it is heard, before any packet is exchanged, and the addresses to send to come from the discovery service.</p>
+<p>The test applications, the <span class="tt">opal</span> messenger on the PC and the Android app, are ordinary IP programs that also listen to the control plane. They speak the same small protocol (Table&nbsp;<a href="#t-app">5</a>). Nothing in it is specific to OPAL: the same programs would chat with any IP host. What OPAL adds is above and below it: names and statuses travel as service advertisements, so a neighbour is named the moment it is heard, before any packet is exchanged, and the addresses to send to come from the discovery service.</p>
 
 <div class="tw" id="t-app">
 <table>

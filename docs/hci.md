@@ -23,7 +23,7 @@ length byte followed by UTF-8 bytes. `i8` is a signed byte.
 |---|---|---|
 | 0x01–0x3F | command | `op` is the code; body `seq u8` then parameters. Answered by one `RSP` |
 | 0x40 | UNITDATA.req | `tag u16, dst[6], proto u16be, sdu` — `tag` 0: no confirmation wanted |
-| 0x41 | GROUP.req | `scope u8 (0 public, 1 keyed), proto u16be, sdu` |
+| 0x41 | GROUP.req | `scope u8 (0 public, k: mesh slot k), proto u16be, sdu` |
 
 ## Packets from the controller
 
@@ -32,12 +32,14 @@ length byte followed by UTF-8 bytes. `i8` is a signed byte.
 | 0x80 | RSP | `op u8, seq u8, status i8, result...` — status 0 = success, negative = error (below) |
 | 0x81 | UNITDATA.conf | `tag u16, delivered u8` |
 | 0x82 | UNITDATA.ind | `src[6], rssi i8, proto u16be, sdu` |
-| 0x83 | GROUP.ind | `src[6], rssi i8, scope u8, proto u16be, sdu` |
-| 0x84 | NBR.ind | `event u8, slot u8, addr[6], pub[32], rssi i8, age_ms u32, svc_ver u16, away_ch u8, away_ms u32, contact i8, contact_name str` |
+| 0x83 | GROUP.ind | `src[6], rssi i8, scope u8 (0 public, k: mesh slot k), proto u16be, sdu` |
+| 0x84 | NBR.ind | `event u8, slot u8, addr[6], pub[32], rssi i8, age_ms u32, svc_ver u16, away_ch u8, away_ms u32, contact i8, contact_name str, ratio u8, meshes u8` — `ratio`: % of its beacons received (0: unknown); `meshes`: bit k-1 = proved member of mesh slot k |
 | 0x85 | SVC.ind | `addr[6], count u8`, then `count` times `id u32be, len u8, data[len]` |
 | 0x86 | CHAN.ind | `state u8 (0 social, 1 rendezvous), channel u8, lease_ms u32, peer[6]` (zeros if none) |
 | 0x87 | CONTACT.ind | `index u8, name str, from[6]` |
 | 0x88 | FLOW.ind | `credits u8`: data requests the controller has taken from its USB buffer |
+| 0x89 | LINKS.ind | `src[6], scope u8, count u8`, then `count` times `addr[6], rssi i8, ratio u8, age_ms u32`. Scope 0: answer to `NBR.QUERY` (count 0xFF: refused, no entries); scope k: periodic report received in mesh slot k |
+| 0x8A | BOOT.ind | `reason u8` (ESP-IDF `esp_reset_reason_t`): the controller started; a host still connected attaches and registers again |
 
 `NBR.ind` events: 0 new, 1 updated, 2 away, 3 back, 4 lost, 0xFF present (answer to `NBR.LIST`).
 `SVC.ind` carries the complete set of the neighbour's services the host subscribed to, each time it
@@ -54,7 +56,7 @@ changes, and when the neighbour is first heard.
 | 0x05 | SVC.WITHDRAW | `id u32be` | — |
 | 0x06 | SVC.SUBSCRIBE | `id u32be` (0xFFFFFFFF: all) | — |
 | 0x07 | SVC.UNSUBSCRIBE | `id u32be` (0xFFFFFFFF: all) | — |
-| 0x08 | GROUP.KEY | `key[16]`, or nothing to clear | — |
+| 0x08 | GROUP.KEY | `key[16]`, or nothing to clear | — ; same as joining mesh slot 1 (kept for older hosts) |
 | 0x09 | CHAN.RENDEZVOUS | `peer[6], channel u8, lease_ms u32` | — (testing; normally the driver's policy) |
 | 0x0A | CHAN.END | — | — |
 | 0x0B | PRIV.SET | `on u8, epoch_s u32` (0: keep) | — |
@@ -67,6 +69,10 @@ changes, and when the neighbour is first heard.
 | 0x12 | CONFIG.GET | `id u8` (none: all) | `count u8`, then per setting: `id u8, value i32, min i32, max i32, default i32, flags u8, name str` |
 | 0x13 | CONFIG.SET | `id u8, value i32` | the setting as applied (same layout, without `count`) |
 | 0x14 | CONFIG.RESET | `id u8` (none: all) | — (back to the build default) |
+| 0x15 | NBR.QUERY | `addr[6]` | — ; the neighbour's table arrives as `LINKS.ind` (scope 0), or nothing if it is out of range |
+| 0x16 | MESH.JOIN | `key[16]` | `slot u8, id[4]`; kept in NVS, joined again at boot |
+| 0x17 | MESH.LEAVE | `slot u8` | — |
+| 0x18 | MESH.LIST | — | `count u8`, then `count` times `slot u8, id[4], members u8` (members in range) |
 | 0x30 | OTA.BEGIN | `size u32` | `max u32, partition str` (erases first: a few seconds) |
 | 0x31 | OTA.DATA | `offset u32, data` (≤ 1024 bytes) | `next u32` (on error, the offset to resend from) |
 | 0x32 | OTA.END | `sha256[32]` of the whole image | — ; the image becomes the boot image |
@@ -90,6 +96,8 @@ code is compiled in.
 | 6 | `trickle_k` | 0–16 (0: never suppress) | 2 | at once |
 | 7 | `trickle_delta` | 0–16 | 1 | at once |
 | 8 | `privacy_epoch_s` | 10–86400 (every node must agree) | 900 | at once |
+| 9 | `nbr_report` | 0 nobody, 1 mesh members and contacts, 2 anyone: who may read our table with `NBR.QUERY` | 1 | at once |
+| 10 | `link_report_s` | 0–3600: period of the link reports sent in the beacons to each mesh with another member in range; 0 off | 0 | at once |
 
 A host should read the list with CONFIG.GET rather than hard-code it: names, ranges and defaults come
 with it.

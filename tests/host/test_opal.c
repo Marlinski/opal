@@ -448,6 +448,152 @@ static void t_seq_persistence(void)
     CHECK(sim_nodes[1].rx_count == rx + 1, "peer accepts frames after the reboot (cached link)");
 }
 
+static opal_addr_t addr_of(int i)
+{
+    opal_addr_t a;
+    memcpy(a.b, sim_nodes[i].addr, 6);
+    return a;
+}
+
+static int nbr_of(int i, int j, opal_nbr_info_t *out)
+{
+    opal_nbr_info_t t[OPAL_MAX_NEIGHBOURS];
+    int n = opal_neighbours(sim_nodes[i].o, t, OPAL_MAX_NEIGHBOURS);
+    for (int k = 0; k < n; k++)
+        if (memcmp(t[k].addr.b, sim_nodes[j].addr, 6) == 0) {
+            *out = t[k];
+            return 1;
+        }
+    return 0;
+}
+
+static bool report_has(int i, int j)
+{
+    for (int k = 0; k < sim_nodes[i].links_n; k++)
+        if (memcmp(sim_nodes[i].links[k].addr.b, sim_nodes[j].addr, 6) == 0) return true;
+    return false;
+}
+
+static void t_link_quality(void)
+{
+    sim_init(2, NULL);
+    sim_start(0);
+    sim_start(1);
+    sim_run(60000);
+    opal_nbr_info_t a;
+    CHECK(nbr_of(0, 1, &a) && a.ratio >= 98, "no loss: ratio %u%%", a.ratio);
+    sim_init(2, NULL);
+    sim_loss = 0.3;
+    sim_start(0);
+    sim_start(1);
+    sim_run(20000);
+    /* an EWMA over about 15 beacons, one a second: average the readings over two minutes */
+    int sum = 0, k = 0;
+    for (; k < 24; k++) {
+        sim_run(5000);
+        if (!nbr_of(0, 1, &a)) break;
+        sum += a.ratio;
+    }
+    CHECK(k == 24, "still neighbours");
+    opal_stats_t s0;
+    opal_get_stats(sim_nodes[0].o, &s0);
+    int mean = k ? sum / k : 0, real = (int)(100 * s0.rx_beacon / (sim_nodes[1].tx_beacons ? sim_nodes[1].tx_beacons : 1));
+    printf("    30%% frame loss: mean reported ratio %d%%, beacons actually received %d%%\n", mean, real);
+    CHECK(mean >= real - 10 && mean <= real + 10, "mean ratio %d%% within 10 points of %d%%", mean, real);
+    sim_loss = 0;
+}
+
+static void t_meshes(void)
+{
+    uint8_t k1[16], k2[16], id[4];
+    memcpy(k1, "mesh-one-key-016", 16);
+    memcpy(k2, "mesh-two-key-016", 16);
+    sim_init(3, NULL);
+    for (int i = 0; i < 3; i++) sim_start(i);
+    sim_run(500);
+    CHECK(opal_mesh_join(sim_nodes[0].o, k1, id) == 1, "join: slot 1");
+    CHECK(opal_mesh_join(sim_nodes[0].o, k2, NULL) == 2, "second mesh: slot 2");
+    CHECK(opal_mesh_join(sim_nodes[0].o, k1, NULL) == 1, "joining again keeps the slot");
+    opal_mesh_join(sim_nodes[1].o, k1, NULL);
+    opal_mesh_join(sim_nodes[2].o, k2, NULL);
+    sim_run(3000);
+    opal_nbr_info_t a;
+    CHECK(nbr_of(0, 1, &a) && a.meshes == 1, "node 1 proved mesh 1 (bits %x)", a.meshes);
+    CHECK(nbr_of(0, 2, &a) && a.meshes == 2, "node 2 proved mesh 2 (bits %x)", a.meshes);
+    CHECK(nbr_of(1, 2, &a) && a.meshes == 0, "no common mesh: no membership seen");
+    opal_mesh_info_t m[OPAL_MAX_MESHES];
+    int nm = opal_meshes(sim_nodes[0].o, m, OPAL_MAX_MESHES);
+    CHECK(nm == 2 && m[0].members == 1 && m[1].members == 1 && memcmp(m[0].id, id, 4) == 0, "mesh list");
+    CHECK(opal_mesh_send(sim_nodes[0].o, 2, OPAL_PROTO_LOCAL1, (const uint8_t *)"m2", 2) == OPAL_OK, "send to mesh 2");
+    sim_run(5);
+    CHECK(sim_nodes[2].group_mesh[1] == 1 && sim_nodes[1].group_priv == 0, "only mesh 2 got it, on its slot 1");
+    /* a copied mesh id without the key proves nothing: forge node 2 claiming mesh 1 */
+    sim_run(2000);
+    CHECK(nbr_of(0, 2, &a) && !(a.meshes & 1), "copied id without proof not accepted");
+    opal_mesh_leave(sim_nodes[0].o, 2);
+    CHECK(opal_meshes(sim_nodes[0].o, m, OPAL_MAX_MESHES) == 1, "left mesh 2");
+}
+
+static void t_link_reports(void)
+{
+    uint8_t k1[16];
+    memcpy(k1, "mesh-one-key-016", 16);
+    sim_init(3, NULL);
+    for (int i = 0; i < 3; i++) sim_start(i);
+    sim_run(2000);
+    /* query: trusted by default, so a stranger is refused */
+    CHECK(opal_links_query(sim_nodes[0].o, &(opal_addr_t){0}) == OPAL_ERR_UNKNOWN, "query an unknown node");
+    opal_addr_t a1 = addr_of(1), a2 = addr_of(2);
+    opal_links_query(sim_nodes[0].o, &a1);
+    sim_run(20);
+    CHECK(sim_nodes[0].links_calls[0] == 1 && sim_nodes[0].links_n == -1, "stranger refused (n=%d)", sim_nodes[0].links_n);
+    opal_mesh_join(sim_nodes[0].o, k1, NULL);
+    opal_mesh_join(sim_nodes[1].o, k1, NULL);
+    sim_run(2000);
+    opal_links_query(sim_nodes[0].o, &a1);
+    sim_run(20);
+    CHECK(sim_nodes[0].links_calls[0] == 2 && sim_nodes[0].links_n == 2 && report_has(0, 0) && report_has(0, 2),
+          "mesh member answers with its table (%d links)", sim_nodes[0].links_n);
+    CHECK(sim_nodes[0].links[0].rssi != 0 && sim_nodes[0].links[0].ratio > 90, "links carry rssi and ratio");
+    opal_set_report(sim_nodes[2].o, OPAL_REPORT_ALL, 0);
+    opal_links_query(sim_nodes[0].o, &a2);
+    sim_run(20);
+    CHECK(sim_nodes[0].links_n == 2, "policy all: a non-member answers");
+    opal_set_report(sim_nodes[2].o, OPAL_REPORT_OFF, 0);
+    opal_links_query(sim_nodes[0].o, &a2);
+    sim_run(20);
+    CHECK(sim_nodes[0].links_n == -1, "policy off: refused");
+
+    /* periodic reports: off by default */
+    sim_run(20000);
+    CHECK(sim_nodes[0].links_calls[1] == 0, "no periodic report by default");
+    opal_set_report(sim_nodes[1].o, OPAL_REPORT_TRUSTED, 5);
+    sim_run(21000);
+    int got = sim_nodes[0].links_calls[1];
+    CHECK(got >= 4 && got <= 6, "every 5 s to the mesh: %d reports in 21 s", got);
+    CHECK(report_has(0, 2), "report lists node 1's neighbours");
+    CHECK(sim_nodes[2].links_calls[1] == 0, "a non-member cannot read them");
+    /* no other member in range: nothing is sent */
+    opal_mesh_leave(sim_nodes[0].o, 1);
+    sim_run(3000);
+    opal_stats_t s0, s1;
+    opal_get_stats(sim_nodes[1].o, &s0);
+    uint64_t air0 = sim_nodes[1].tx_airtime_us;
+    sim_run(30000);
+    opal_get_stats(sim_nodes[1].o, &s1);
+    uint64_t air_alone = sim_nodes[1].tx_airtime_us - air0;
+    opal_mesh_join(sim_nodes[0].o, k1, NULL);
+    sim_run(3000);
+    air0 = sim_nodes[1].tx_airtime_us;
+    int before = sim_nodes[0].links_calls[1];
+    sim_run(30000);
+    uint64_t air_member = sim_nodes[1].tx_airtime_us - air0;
+    CHECK(sim_nodes[0].links_calls[1] > before, "reports resume when a member is back");
+    printf("    node 1 airtime over 30 s: %llu us alone in its mesh, %llu us with a member in range\n",
+           (unsigned long long)air_alone, (unsigned long long)air_member);
+    CHECK(air_member > air_alone, "reports only cost airtime when a member is around");
+}
+
 static void t_loss(void)
 {
     sim_init(6, NULL);
@@ -484,6 +630,9 @@ int main(void)
         {"privacy extension", t_privacy},
         {"sequence persistence", t_seq_persistence},
         {"discovery under loss", t_loss},
+        {"link quality", t_link_quality},
+        {"meshes", t_meshes},
+        {"link reports", t_link_reports},
     };
     unsigned feat = opal_features();
     printf("build features: privacy=%d rendezvous=%d seen-filter=%d\n", !!(feat & OPAL_FEAT_PRIVACY),

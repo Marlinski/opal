@@ -112,21 +112,42 @@ static void on_confirm(void *ctx, uint32_t h, bool ok)
     printf("[ack] t=%lldus #%" PRIu32 " %s\n", now_us(), h, ok ? "delivered" : "NOT acknowledged");
 }
 
-static void on_group(void *ctx, const opal_addr_t *src, bool pub, uint16_t proto, const uint8_t *d, size_t len,
+static void on_group(void *ctx, const opal_addr_t *src, int scope, uint16_t proto, const uint8_t *d, size_t len,
                      int8_t rssi)
 {
     (void)ctx;
     g_rx_n++;
     g_rx_bytes += len;
     if (hci_attached()) {
-        hci_group_ind(src, rssi, pub, proto, d, len);
+        hci_group_ind(src, rssi, scope, proto, d, len);
         return;
     }
     if (g_quiet) return;
     char a[18];
     addr_s(src, a);
-    printf("[group] t=%lldus %s %s proto %04x (%d dBm): ", now_us(), pub ? "public" : "keyed", a, proto, rssi);
+    printf("[group] t=%lldus %s mesh %d proto %04x (%d dBm): ", now_us(), a, scope, proto, rssi);
     print_bytes(d, len);
+    printf("\n");
+}
+
+static void on_links(void *ctx, const opal_addr_t *from, int scope, const opal_link_t *l, int n)
+{
+    (void)ctx;
+    if (hci_attached()) {
+        hci_links_ind(from, scope, l, n);
+        return;
+    }
+    char a[18], b[18];
+    addr_s(from, a);
+    if (n < 0) {
+        printf("[links] %s refused our query\n", a);
+        return;
+    }
+    printf("[links] %s %s, %d link(s):", a, scope ? "periodic report" : "answer", n);
+    for (int i = 0; i < n; i++) {
+        addr_s(&l[i].addr, b);
+        printf(" %s %d dBm %u%%", b, l[i].rssi, l[i].ratio);
+    }
     printf("\n");
 }
 
@@ -708,9 +729,10 @@ void app_main(void)
     }
     cfg.name[OPAL_NAME_LEN - 1] = 0;
     memcpy(g_name, cfg.name, sizeof g_name);
-    static const opal_callbacks_t cb = {NULL, on_nbr, on_rx, on_confirm, on_group, on_svc, on_chan, on_contact};
+    static const opal_callbacks_t cb = {NULL, on_nbr, on_rx, on_confirm, on_group, on_svc, on_chan, on_contact, on_links};
     ESP_ERROR_CHECK(opal_esp_start(&cfg, &cb));
-    settings_apply_all(); /* transmit power and PHY rate */
+    settings_apply_all(); /* transmit power, PHY rate, link reports */
+    mesh_restore();
     printf("name '%s'\n", cfg.name);
 
     esp_console_repl_t *repl = NULL;
@@ -765,6 +787,9 @@ void app_main(void)
     cmd_info(0, NULL);
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
     fflush(stdout);
+    /* Only now can the USB serial driver send it. A host still attached from before the restart (an
+     * update, a crash) attaches and registers again; until then events would go out as console text. */
+    hci_boot_ind(esp_reset_reason());
     xTaskCreate(console_task, "console", 8192, NULL, 5, NULL);
 #else
     ESP_ERROR_CHECK(esp_console_start_repl(repl));

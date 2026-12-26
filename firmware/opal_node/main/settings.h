@@ -14,7 +14,9 @@ enum {
     SET_TRICKLE_K,
     SET_TRICKLE_DELTA,
     SET_EPOCH_S,       /* privacy epoch, every node must agree, live */
-    SET_COUNT = SET_EPOCH_S
+    SET_NBR_REPORT,    /* who gets our link table when they ask: 0 nobody, 1 mesh members and contacts, 2 all */
+    SET_LINK_REPORT_S, /* period of link reports in the beacons to our meshes, 0 = off (default) */
+    SET_COUNT = SET_LINK_REPORT_S
 };
 
 #define SET_F_REBOOT 0x01 /* takes effect after a reboot */
@@ -33,3 +35,7 @@ int32_t settings_get(int id);
 int settings_set(int id, int32_t v);
 int settings_reset(int id);               /* id 0: all */
 void settings_apply_all(void);            /* after the core has started */
+
+/* Mesh keys, kept across reboots and joined again at boot. */
+void mesh_store(int slot, const uint8_t key[16]); /* key NULL: forget */
+void mesh_restore(void);                           /* after the core has started */

@@ -391,7 +391,40 @@ impl Daemon {
                 let had = self.services.lock().unwrap().insert(addr, services.clone()).is_some();
                 self.clients.lock().unwrap().retain(|_, c| Self::svc_to_client(c, &addr, &services, had));
             }
+            Event::Boot { reason } => {
+                self.to_clients(&raw); // clients re-register their own services
+                self.controller_restarted(reason);
+            }
             _ => self.to_clients(&raw), // other protocols, channel and contact events
+        }
+    }
+
+    /// What the controller must hear from us after it starts: attach, every service, our host name; then
+    /// the neighbour table, which rebuilds routes and the hosts file.
+    fn controller_setup(&self) -> std::io::Result<()> {
+        self.ctl.ok(op::ATTACH, &[])?;
+        self.ctl.ok(op::SVC_SUBSCRIBE, &u32::MAX.to_be_bytes())?;
+        let host: String = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default().trim().chars().take(32).collect();
+        if !host.is_empty() {
+            let mut p = svc_id(SVC_HOST).to_be_bytes().to_vec();
+            p.extend_from_slice(host.as_bytes());
+            let _ = self.ctl.ok(op::SVC_REGISTER, &p);
+        }
+        let _ = self.ctl.ok(op::NBR_LIST, &[]);
+        Ok(())
+    }
+
+    /// The controller restarted (update, crash, watchdog): what it told us before is void.
+    fn controller_restarted(&self, reason: u8) {
+        self.log(format!("controller restarted (reset reason {reason}); setting it up again"));
+        let peers: Vec<Addr> = self.peers.lock().unwrap().keys().copied().collect();
+        for a in peers {
+            self.drop_peer(&a);
+        }
+        self.services.lock().unwrap().clear();
+        self.write_hosts();
+        if let Err(e) = self.controller_setup() {
+            self.log(format!("setup after restart: {e}"));
         }
     }
 
@@ -566,15 +599,7 @@ fn run() -> std::io::Result<()> {
     d.log(format!("on {port}: {} rev {}, firmware {}, OPAL address {}", info.chip, info.rev, info.firmware, addr_str(&info.addr)));
     d.set_my_addresses(info.pub_key)?;
 
-    ctl.ok(op::ATTACH, &[])?;
-    ctl.ok(op::SVC_SUBSCRIBE, &u32::MAX.to_be_bytes())?;
-    let host: String = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default().trim().chars().take(32).collect();
-    if !host.is_empty() {
-        let mut p = svc_id(SVC_HOST).to_be_bytes().to_vec();
-        p.extend_from_slice(host.as_bytes());
-        let _ = ctl.ok(op::SVC_REGISTER, &p);
-    }
-    let _ = ctl.ok(op::NBR_LIST, &[]);
+    d.controller_setup()?;
 
     // TUN -> OPAL
     {
