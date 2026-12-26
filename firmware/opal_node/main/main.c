@@ -88,6 +88,10 @@ static void on_rx(void *ctx, const opal_addr_t *src, uint16_t proto, const uint8
     (void)ctx;
     g_rx_n++;
     g_rx_bytes += len;
+    if (proto == OPAL_PROTO_LOCAL2) { /* on-chip traffic test */
+        hci_perf_rx(len);
+        return;
+    }
     if (hci_attached()) {
         hci_unitdata_ind(src, rssi, proto, d, len);
         return;
@@ -104,9 +108,9 @@ static void on_confirm(void *ctx, uint32_t h, bool ok)
 {
     (void)ctx;
     if (ok)
-        g_ack_ok++;
+        g_ack_ok++, g_perf_ok++;
     else
-        g_ack_fail++;
+        g_ack_fail++, g_perf_fail++;
     if (hci_confirm(h, ok) || hci_attached()) return;
     if (g_quiet) return;
     printf("[ack] t=%lldus #%" PRIu32 " %s\n", now_us(), h, ok ? "delivered" : "NOT acknowledged");

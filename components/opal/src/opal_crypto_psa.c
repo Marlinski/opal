@@ -1,3 +1,4 @@
+#include <string.h>
 /* PSA Crypto backend (ESP-IDF 6, mbedTLS 4 / TF-PSA-Crypto). AES and SHA use the chip's accelerators. */
 #include "opal_crypto.h"
 
@@ -70,6 +71,89 @@ static int import_aes(const uint8_t key[16], psa_key_id_t *id)
     psa_set_key_algorithm(&a, CCM8);
     return psa_import_key(&a, key, 16, id) == PSA_SUCCESS ? 0 : -1;
 }
+
+#ifdef ESP_PLATFORM
+/* AES-CCM (RFC 3610, M = 8, L = 2) on the AES engine's DMA modes: the CBC-MAC and the CTR pass each run
+ * as one burst. Driving the engine one block at a time, as the generic code does, costs about 1.1 ms
+ * for a 1440-byte frame on an ESP32-S3; this takes a small fraction of that. The core calls the crypto
+ * under its lock, so the static buffers are not shared between tasks. */
+#include "aes/esp_aes.h"
+
+#define CCM_MAX (16 + 16 + 64 + 1504) /* B0, encoded AAD (at most 62 bytes here), padded payload */
+static uint8_t mac_in[CCM_MAX], mac_out[CCM_MAX];
+
+static int cbc_mac(esp_aes_context *c, const uint8_t nonce[13], const uint8_t *aad, size_t alen, const uint8_t *pt,
+                   size_t len, uint8_t tag[16])
+{
+    if (alen > 62) return -1;
+    size_t n = 0;
+    mac_in[n++] = (alen ? 0x40 : 0) | ((8 - 2) / 2) << 3 | (2 - 1);
+    memcpy(mac_in + n, nonce, 13);
+    n += 13;
+    mac_in[n++] = (uint8_t)(len >> 8);
+    mac_in[n++] = (uint8_t)len;
+    if (alen) {
+        mac_in[n++] = 0;
+        mac_in[n++] = (uint8_t)alen;
+        memcpy(mac_in + n, aad, alen);
+        n += alen;
+        while (n % 16) mac_in[n++] = 0;
+    }
+    if (n + len + 16 > CCM_MAX) return -1;
+    memcpy(mac_in + n, pt, len);
+    n += len;
+    while (n % 16) mac_in[n++] = 0;
+    uint8_t iv[16] = {0};
+    if (esp_aes_crypt_cbc(c, ESP_AES_ENCRYPT, n, iv, mac_in, mac_out)) return -1;
+    memcpy(tag, mac_out + n - 16, 16);
+    return 0;
+}
+
+static int ctr(esp_aes_context *c, const uint8_t nonce[13], const uint8_t *in, size_t len, uint8_t *out, uint8_t s0[16])
+{
+    uint8_t a[16] = {2 - 1}, stream[16];
+    memcpy(a + 1, nonce, 13); /* counter 0: encrypts the tag */
+    if (esp_aes_crypt_ecb(c, ESP_AES_ENCRYPT, a, s0)) return -1;
+    a[15] = 1;
+    size_t off = 0;
+    return len ? esp_aes_crypt_ctr(c, len, &off, a, stream, in, out) : 0;
+}
+
+int oc_ccm_encrypt(const uint8_t key[16], const uint8_t nonce[13], const uint8_t *aad, size_t alen,
+                   const uint8_t *pt, size_t len, uint8_t *ct)
+{
+    esp_aes_context c;
+    esp_aes_init(&c);
+    uint8_t t[16], s0[16];
+    int r = esp_aes_setkey(&c, key, 128) || cbc_mac(&c, nonce, aad, alen, pt, len, t) || ctr(&c, nonce, pt, len, ct, s0);
+    esp_aes_free(&c);
+    if (r) return -1;
+    for (int i = 0; i < 8; i++) ct[len + i] = t[i] ^ s0[i];
+    return 0;
+}
+
+int oc_ccm_decrypt(const uint8_t key[16], const uint8_t nonce[13], const uint8_t *aad, size_t alen,
+                   const uint8_t *ct, size_t len, uint8_t *pt)
+{
+    if (len < 8) return -1;
+    len -= 8;
+    esp_aes_context c;
+    esp_aes_init(&c);
+    uint8_t t[16], s0[16];
+    int r = esp_aes_setkey(&c, key, 128) || ctr(&c, nonce, ct, len, pt, s0) || cbc_mac(&c, nonce, aad, alen, pt, len, t);
+    esp_aes_free(&c);
+    if (r) return -1;
+    uint8_t d = 0;
+    for (int i = 0; i < 8; i++) d |= (uint8_t)(t[i] ^ s0[i] ^ ct[len + i]); /* constant time */
+    if (d) {
+        memset(pt, 0, len);
+        return -1;
+    }
+    return 0;
+}
+#define oc_ccm_encrypt oc_ccm_encrypt_psa /* the generic version stays, for the self-test */
+#define oc_ccm_decrypt oc_ccm_decrypt_psa
+#endif
 
 int oc_ccm_encrypt(const uint8_t key[16], const uint8_t nonce[13], const uint8_t *aad, size_t alen,
                    const uint8_t *pt, size_t len, uint8_t *ct)

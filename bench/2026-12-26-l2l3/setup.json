@@ -1,0 +1,99 @@
+{
+ "date": "2026-12-26",
+ "title": "L2 against L3 over OPAL",
+ "kind": "l2l3",
+ "subtitle": "How much goodput IP costs compared with OPAL's own data service, on four links",
+ "question": "An application can put its data straight on OPAL's unicast data service (L2), or send it as UDP or TCP over the IPv6 interface that opald and the Android app expose (L3). How much goodput does going through IP lose, at each frame size and on each link?",
+ "links": [
+  {
+   "key": "A->B",
+   "name": "2ABC → 2A94 (PC ↔ PC)"
+  },
+  {
+   "key": "B->A",
+   "name": "2A94 → 2ABC (PC ↔ PC)"
+  },
+  {
+   "key": "opal-2abc->phone",
+   "name": "2ABC → phone (2BE4)"
+  },
+  {
+   "key": "opal-2a94->phone",
+   "name": "2A94 → phone (2BE4)"
+  }
+ ],
+ "runs_per_point": 3,
+ "tiles": [
+  [
+   "L2, full frames",
+   "3.28–3.32 Mb/s",
+   "median per link, 6 Mb/s PHY"
+  ],
+  [
+   "UDP keeps",
+   "95–97%",
+   "of L2, full frames"
+  ],
+  [
+   "TCP keeps",
+   "79–81%",
+   "of L2, one stream"
+  ],
+  [
+   "Headers alone allow",
+   "96.7%",
+   "1392 of 1440 bytes"
+  ]
+ ],
+ "findings": [
+  "UDP over OPAL keeps 95–97% of the L2 goodput at full frames on all four links, against 96.7% for the 48 header bytes alone. On the PC ↔ PC link the measured share matches the header limit within 0.2 points.",
+  "At every frame size, UDP's share follows (S − 48) / S within about two points: 63% at 128 B, 81% at 256 B, 91% at 512 B. Going through IP costs its header bytes and nothing measurable beyond them. Small packets pay heavily, full-size ones barely.",
+  "The phone links lose 1–2 points more at large frames (95% against 97%). The Android VPN path is the likely cause; the radio and the PC side are the same.",
+  "TCP keeps 79–81% of L2: about 16 points below UDP. Its ACK segments go the other way over the same half-duplex channel, each costing a channel access and an 802.11 ACK.",
+  "L2 goodput is the same on every link (3.28–3.32 Mb/s, about 290 frames/s at 1440 B). The ceiling is the sender's per-frame cost at the fixed 6 Mb/s PHY rate, not the link."
+ ],
+ "setup": {
+  "Firmware": "OPAL node 8d34cdf-dirty on all three boards (repository at f7767dc)",
+  "Radio": "channel 6, PHY rate 6 Mb/s OFDM (fixed, default), transmit power 20 dBm, privacy off",
+  "Host": "Intel(R) Core(TM) i5-3210M CPU @ 2.50GHz, Linux 7.3.9-arch1-1, Python 3.14.10",
+  "Phone": "OnePlus 9 Pro (LE2125 Android 14), OPAL Android app with its VPN interface, board 2BE4 on USB OTG",
+  "PC side": "opald (TUN interface per dongle); for the PC ↔ PC link each dongle had its own opald in its own network namespace",
+  "Placement": "2ABC and 2A94 about 1 m apart on a desk; the phone with 2BE4 close to 2ABC; indoor, other Wi-Fi networks around (not measured)",
+  "Tools": "tools/l2l3_bench.py, tools/l2_perf.py, Python sockets, toybox nc on the phone"
+ },
+ "boards": {
+  "2ABC": {
+   "board": "ESP32-S3 development board (QFN56 rev v0.2, 4 MB flash, 2 MB PSRAM), on-board antenna",
+   "usb_id": "28:84:85:69:2A:BC",
+   "role": "PC dongle, opal-2abc"
+  },
+  "2A94": {
+   "board": "same model",
+   "usb_id": "28:84:85:69:2A:94",
+   "role": "PC dongle, opal-2a94"
+  },
+  "2BE4": {
+   "board": "same model",
+   "usb_id": "28:84:85:69:2B:E4",
+   "role": "on the phone"
+  }
+ },
+ "method": [
+  "Frame sizes 128, 256, 512, 1024 and 1440 bytes of OPAL payload (1440 is the MTU). At size S, L2 carries S bytes of application data per frame and UDP carries S − 48 (IPv6 40, UDP 8), so both put frames of the same length on the air.",
+  "L2: tools/l2_perf.py sends unicast UNITDATA.req (protocol 0x88B5) through opald's control socket. Like IP packets, units go without confirmation, except one in 32 whose confirmation paces the sender (8 outstanding), so the radio queue never runs dry.",
+  "UDP: a Python sender offers 5 Mb/s, above what the link carries; the surplus is dropped at the sending dongle's queue. TCP: one stream of 64 KB writes, kernel defaults (MSS from the 1440 MTU).",
+  "Each measurement runs 3 s of warm-up, then an 8 s window, then 1 s more. Only the bytes that cross in the window count, so slow start and queues draining after the sender stops are excluded.",
+  "Where the rate is read: PC ↔ PC, at the receiving host from arrival times (L2 from UNITDATA.ind; UDP and TCP from the socket). To the phone, UDP and TCP from the growth of the file nc writes, read with adb at both ends of the window; L2 from the sending controller's STATS counters (data frames sent less frames never acknowledged), because the Android app has no raw L2 sink. On the PC ↔ PC link the two L2 readings agree within 0.5%.",
+  "Three runs per point, interleaved (L2 then UDP at each size, then TCP). Charts show the median and the range of the three.",
+  "PC ↔ PC: both frame-size sweeps in direction A → B; direction B → A at 1440 B only."
+ ],
+ "limitations": [
+  "One room, one placement, one evening; other 2.4 GHz traffic was not measured.",
+  "Phone L2 is counted at the sender (acknowledged frames), L3 at the receiving application: an acknowledged frame the app then drops would count for L2 only. The PC ↔ PC link, counted at both ends, shows the two agree.",
+  "The rate is capped by the fixed 6 Mb/s PHY rate and by per-frame software cost in the firmware, not by OPAL's framing; with faster links the shares could change.",
+  "TCP is one stream with Linux defaults (CUBIC); the phone is the receiver in every phone test.",
+  "The first PC ↔ PC series crashed partway (an L2 measurement failed at 1440 B; the tool now retries once and re-asks for the counters); its 8 records are kept in raw/pair-run-crashed and not used. Run 3 of the second series was interrupted by the operator and redone alone with the same firmware (raw/2abc_2a94.run3.log).",
+  "An earlier phone attempt (raw/attempt1-method-flawed) measured L2 with one confirmation per unit and L3 over the whole run including ramp-up; it overstated UDP against L2 and is not used."
+ ],
+ "reproduce": "# phone links (opald services running, Android app connected)\npython3 tools/l2l3_bench.py phone /run/opal/opal-2abc.sock opal-2abc PHONE_IPV6 PHONE_ADDR ADB_SERIAL bench/DIR/raw/2abc_phone\n# PC ↔ PC (stop the opald services of both ports first)\npython3 tools/l2l3_bench.py pair /dev/serial/by-id/...2A:BC-if00 /dev/serial/by-id/...2A:94-if00 bench/DIR/raw/2abc_2a94\npython3 tools/l2l3_report.py bench/DIR"
+}

@@ -73,6 +73,10 @@ changes, and when the neighbour is first heard.
 | 0x16 | MESH.JOIN | `key[16]` | `slot u8, id[4]`; kept in NVS, joined again at boot |
 | 0x17 | MESH.LEAVE | `slot u8` | — |
 | 0x18 | MESH.LIST | — | `count u8`, then `count` times `slot u8, id[4], members u8` (members in range) |
+| 0x19 | PERF.TX | `dst[6], size u16, ms u16, rate u8, window u8` [, `to_host u8`] | `sent u32, acked u32, failed u32, us u32, queue_full u32, send_us u32, last_status i32, final_rate u8, n u8`, then `n` times `rate u8, attempts u32, first_ok u32` |
+| 0x1A | PERF.RX | `reset u8` | `units u32, bytes u32, first_us u32, last_us u32` |
+| 0x1B | CRYPTO.BENCH | `len u16, n u16` | `enc_us u32, dec_us u32, psa_enc_us u32, mismatches u32, selftest_failures u32` |
+| 0x1C | RADIO.DEBUG | [`wedge u8`] | 8 × `u32` driver counters (see below) |
 | 0x30 | OTA.BEGIN | `size u32` | `max u32, partition str` (erases first: a few seconds) |
 | 0x31 | OTA.DATA | `offset u32, data` (≤ 1024 bytes) | `next u32` (on error, the offset to resend from) |
 | 0x32 | OTA.END | `sha256[32]` of the whole image | — ; the image becomes the boot image |
@@ -89,7 +93,7 @@ code is compiled in.
 | id | name | range | default | applies |
 |---|---|---|---|---|
 | 1 | `tx_power_dbm` | 2–20 | 20 | at once |
-| 2 | `phy_rate` | 0 = 1 Mb/s, 1 = 2 Mb/s DSSS; 2 = 6, 3 = 12, 4 = 24 Mb/s OFDM | 2 | at once |
+| 2 | `phy_rate` | unicast rate: 0 automatic per neighbour; else 1 + an index in the rate table: 1–2 = 1, 2 Mb/s DSSS; 3–10 = 6, 9, 12, 18, 24, 36, 48, 54 Mb/s OFDM; 11–18 = MCS0–7; 19–26 = MCS0–7 with the short guard interval. Beacons and group frames stay at the base rate (build option, 6 Mb/s) | 0 | at once |
 | 3 | `social_channel` | 1–13 (every node must agree) | 6 | after a reboot |
 | 4 | `trickle_imin_ms` | 10–10000 | 100 | at once |
 | 5 | `trickle_imax_ms` | 10–60000 | 1000 | at once |
@@ -98,6 +102,33 @@ code is compiled in.
 | 8 | `privacy_epoch_s` | 10–86400 (every node must agree) | 900 | at once |
 | 9 | `nbr_report` | 0 nobody, 1 mesh members and contacts, 2 anyone: who may read our table with `NBR.QUERY` | 1 | at once |
 | 10 | `link_report_s` | 0–3600: period of the link reports sent in the beacons to each mesh with another member in range; 0 off | 0 | at once |
+| 11 | `tx_window` | 1–8: unicast frames handed to the radio before the first is confirmed. 2 is ~70% faster but locks the ESP-NOW driver up about once per 12 000 frames (recovered by a controller reset): for tests | 1 | at once |
+
+**Automatic rate.** Per neighbour, the controller keeps the first-attempt success ratio of each rate
+(averaged every 25 ms, weight 1/4) and the measured time per frame when frames are waiting, which
+includes the driver's own retries. It uses the rate with the best measured goodput. Every 50 frames it
+sends a block of 5 probes one step up, or now and then one step down; a step whose probe failed rests
+for 100 ms, 500 ms if it mostly fails. Two failures in a row at the current rate step down at once. A
+fall of 10 dB in signal starts again from a guess made from the signal. A failed frame is tried again two
+steps down, then at the base rate, before the core hears of a failure. The ladder: 6 Mb/s, MCS1–7, MCS7
+with the short guard interval.
+
+**Test operations (0x19–0x1C)** need no host in the data path: PERF.TX generates `size`-byte unicast
+frames on the controller for `ms` milliseconds (100–4000) at `rate` (255 automatic, 0 the setting, else
+as `phy_rate`) with `window` in flight, then restores the settings. The receiving controller counts them
+(protocol 0x88B6, read with PERF.RX) or, with `to_host` 1, hands them to its host as 0x88B5 UNITDATA.ind.
+CRYPTO.BENCH times AES-CCM on `len` bytes `n` times, and checks the hardware path against the generic
+one. RADIO.DEBUG returns and resets: sends, send callbacks, rate changes (low 16 bits) and failed sends
+(high 16), then frames in flight | watchdog firings << 8 | Wi-Fi restarts << 12 | last send error << 16,
+then µs per rate change | task loop turns << 8 | task stage << 28, then the mean µs spent in the send
+call, from a callback to the next send, and from a send to its callback. With `wedge` 1 every send fails
+until the stuck-driver recovery restarts Wi-Fi: a test of that recovery.
+
+**Stuck driver.** If no send callback comes for 1 s with frames in flight, they are confirmed as failed
+(watchdog). Twice in a row, or 1 s of sends refused for lack of memory, and the controller restarts
+Wi-Fi and ESP-NOW; neighbours are re-added as frames go to them. Stuck again within 10 s of that, and
+the controller resets (the host sees a controller restart). With one frame in flight this has not been
+seen; with two it happens about once per 12 000 frames, and only the reset clears it.
 
 A host should read the list with CONFIG.GET rather than hard-code it: names, ranges and defaults come
 with it.

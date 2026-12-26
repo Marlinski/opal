@@ -15,3 +15,10 @@ int oc_ccm_encrypt(const uint8_t key[16], const uint8_t nonce[13], const uint8_t
 /* len includes the tag. Returns 0 only if the tag verifies. */
 int oc_ccm_decrypt(const uint8_t key[16], const uint8_t nonce[13], const uint8_t *aad, size_t alen,
                    const uint8_t *ct_and_tag, size_t len, uint8_t *pt);
+
+#ifdef ESP_PLATFORM /* the generic PSA versions, kept to check the fast ones */
+int oc_ccm_encrypt_psa(const uint8_t key[16], const uint8_t nonce[13], const uint8_t *aad, size_t alen,
+                       const uint8_t *pt, size_t len, uint8_t *ct);
+int oc_ccm_decrypt_psa(const uint8_t key[16], const uint8_t nonce[13], const uint8_t *aad, size_t alen,
+                       const uint8_t *ct, size_t len, uint8_t *pt);
+#endif

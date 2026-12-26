@@ -26,6 +26,8 @@ void hci_input(const uint8_t *packet, size_t n); /* one decoded packet from the 
 /* events, called from the OPAL callbacks */
 void hci_unitdata_ind(const opal_addr_t *src, int rssi, uint16_t proto, const uint8_t *d, size_t len);
 void hci_group_ind(const opal_addr_t *src, int rssi, int scope, uint16_t proto, const uint8_t *d, size_t len);
+void hci_perf_rx(size_t len); /* a PERF test frame arrived: counted, not sent to the host */
+extern volatile uint32_t g_perf_ok, g_perf_fail;
 void hci_boot_ind(int reason); /* at startup: a host must attach and register again */
 void hci_links_ind(const opal_addr_t *from, int scope, const opal_link_t *l, int n);
 bool hci_confirm(uint32_t handle, bool ok); /* true if the host asked for this confirmation */

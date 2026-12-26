@@ -69,9 +69,12 @@ menu "OPAL"
     menu "Radio (ESP32 port)"
 
         choice OPAL_PHY_RATE
-            prompt "PHY rate of OPAL frames"
+            prompt "Base PHY rate (beacons, group frames, last retry)"
             default OPAL_PHY_RATE_6M
             help
+                Beacons and group frames go to everyone in range at this rate, and a unicast
+                frame that failed at faster rates is tried once more at it. Unicast frames
+                otherwise use the rate the phy_rate setting gives (automatic by default).
                 Lower rates reach further and cost more airtime. 6 Mb/s OFDM takes about
                 six times less airtime than 1 Mb/s DSSS.
 

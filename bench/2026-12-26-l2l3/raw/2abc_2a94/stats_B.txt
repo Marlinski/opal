@@ -1,0 +1,1 @@
+tx_unicast 8375 tx_group 0 rx 29388 drop_no_route 0 drop_spoofed 0 drop_filtered 0

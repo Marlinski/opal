@@ -6,7 +6,17 @@
  * lock, so that a packet is never cut by a log line.
  */
 #include "hci.h"
+#include "esp_timer.h"
+#include "esp_random.h"
 #include "settings.h"
+/* from the core's crypto layer, for CRYPTO.BENCH */
+int oc_ccm_encrypt(const uint8_t key[16], const uint8_t nonce[13], const uint8_t *aad, size_t alen, const uint8_t *pt,
+                   size_t len, uint8_t *ct);
+int oc_ccm_decrypt(const uint8_t key[16], const uint8_t nonce[13], const uint8_t *aad, size_t alen, const uint8_t *ct,
+                   size_t len, uint8_t *pt);
+int oc_ccm_encrypt_psa(const uint8_t key[16], const uint8_t nonce[13], const uint8_t *aad, size_t alen,
+                       const uint8_t *pt, size_t len, uint8_t *ct);
+int opal_selftest(void);
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -389,6 +399,74 @@ static struct {
     uint32_t size, next;
 } ota;
 
+/* ---- on-chip traffic test (PERF.TX / PERF.RX): measures the radio without the USB link ---- */
+
+volatile uint32_t g_perf_ok, g_perf_fail; /* every unicast confirmation, counted by main.c */
+static volatile uint32_t s_prx_units, s_prx_bytes, s_prx_first, s_prx_last; /* microseconds, low 32 bits */
+
+void hci_perf_rx(size_t len)
+{
+    uint32_t t = (uint32_t)esp_timer_get_time();
+    if (!s_prx_units) s_prx_first = t;
+    s_prx_last = t;
+    s_prx_units++;
+    s_prx_bytes += len;
+}
+
+static int perf_tx(const uint8_t *dst, uint16_t size, uint16_t ms, uint8_t rate, uint8_t window, uint16_t proto, pkt_t *res)
+{
+    static uint8_t payload[OPAL_MAX_PAYLOAD];
+    if (size < 1 || size > OPAL_MAX_PAYLOAD || ms < 100 || ms > 4000) return ST_RANGE;
+    for (int i = 0; i < size; i++) payload[i] = (uint8_t)i;
+    int32_t rate0 = settings_get(SET_PHY_RATE), win0 = settings_get(SET_TX_WINDOW);
+    if (rate == 255) opal_esp_set_rate(-1); /* automatic */
+    else if (rate && (rate > opal_esp_rate_count() || opal_esp_set_rate(rate - 1))) return ST_RANGE;
+    static uint32_t att0[32], ok0r[32], att1[32], ok1r[32];
+    opal_esp_rate_counters(att0, ok0r);
+    if (window && opal_esp_set_window(window)) return ST_RANGE;
+    opal_addr_t a;
+    memcpy(a.b, dst, 6);
+    uint32_t ok0 = g_perf_ok, fail0 = g_perf_fail, sent = 0, full = 0;
+    int64_t in_send = 0;
+    int st_last = 0; /* time spent in opal_send: framing and encryption */
+    int64_t t0 = esp_timer_get_time(), end = t0 + (int64_t)ms * 1000;
+    while (esp_timer_get_time() < end) {
+        int64_t ts = esp_timer_get_time();
+        opal_t *o = opal_esp_lock();
+        int st = opal_send(o, &a, proto, payload, size, NULL);
+        opal_esp_unlock();
+        in_send += esp_timer_get_time() - ts;
+        if (st == OPAL_OK) sent++;
+        else if (st == OPAL_ERR_RADIO) { full++; vTaskDelay(1); }
+        else { st_last = st; sent = 0; break; }
+    }
+    int64_t t1 = esp_timer_get_time(); /* last frame queued; now wait for the confirmations */
+    while (g_perf_ok - ok0 + g_perf_fail - fail0 < sent && esp_timer_get_time() - t1 < 500000) vTaskDelay(1);
+    int64_t t2 = esp_timer_get_time();
+    opal_esp_rate_counters(att1, ok1r);
+    int final_rate = opal_esp_peer_rate(dst);
+    settings_set(SET_PHY_RATE, rate0); /* puts back the configured rate */
+    opal_esp_set_window(win0);
+    p32(res, sent);
+    p32(res, g_perf_ok - ok0);
+    p32(res, g_perf_fail - fail0);
+    p32(res, (uint32_t)(t2 - t0)); /* first frame queued to last confirmation */
+    p32(res, full);
+    p32(res, (uint32_t)in_send);
+    p32(res, (uint32_t)st_last);
+    p8(res, (uint8_t)final_rate);
+    int nr = opal_esp_rate_count(), used = 0;
+    for (int i = 0; i < nr; i++) used += att1[i] != att0[i];
+    p8(res, (uint8_t)used);
+    for (int i = 0; i < nr; i++) /* attempts per rate: index, attempts, acknowledged */
+        if (att1[i] != att0[i]) {
+            p8(res, (uint8_t)i);
+            p32(res, att1[i] - att0[i]);
+            p32(res, ok1r[i] - ok0r[i]);
+        }
+    return sent ? ST_OK : (st_last ? st_last : ST_NOT_APPLIED); /* why the first send failed */
+}
+
 static int ota_begin(uint32_t size, pkt_t *res)
 {
     if (ota.on) esp_ota_abort(ota.h);
@@ -735,6 +813,67 @@ static int command(uint8_t op, rd_t *r, pkt_t *res)
             pbytes(res, m[i].id, 4);
             p8(res, (uint8_t)m[i].members);
         }
+        return ST_OK;
+    }
+    case 0x19: { /* PERF.TX: dst6 size16 ms16 rate8 window8 -> sent acked failed us full (u32 each) */
+        const uint8_t *dst = gbytes(r, 6);
+        uint16_t size = g16(r), ms = g16(r);
+        uint8_t rate = g8(r), window = g8(r);
+        if (r->bad) return ST_MALFORMED;
+        /* optional: 1 sends test protocol 0x88B5, which the receiver hands to its host instead of counting */
+        uint8_t to_host = rest(r) ? g8(r) : 0;
+        return perf_tx(dst, size, ms, rate, window, to_host ? OPAL_PROTO_LOCAL1 : OPAL_PROTO_LOCAL2, res);
+    }
+    case 0x1A: { /* PERF.RX: reset8 -> units bytes first_us last_us (u32 each), then reset if asked */
+        uint8_t reset = g8(r);
+        if (r->bad) return ST_MALFORMED;
+        p32(res, s_prx_units);
+        p32(res, s_prx_bytes);
+        p32(res, s_prx_first);
+        p32(res, s_prx_last);
+        if (reset) s_prx_units = s_prx_bytes = 0;
+        return ST_OK;
+    }
+    case 0x1C: { /* RADIO.DEBUG [wedge u8] -> 8 counters (u32 each); wedge 1: test the stuck-driver recovery */
+        if (rest(r) && g8(r) == 1) opal_esp_debug_wedge();
+        uint32_t d[8];
+        opal_esp_debug(d);
+        for (int i = 0; i < 8; i++) p32(res, d[i]);
+        return ST_OK;
+    }
+    case 0x1B: { /* CRYPTO.BENCH: len16 n16 -> us per encryption, us per decryption (u32 each) */
+        uint16_t len = g16(r), n = g16(r);
+        if (r->bad || len > OPAL_MAX_PAYLOAD || !n) return ST_MALFORMED;
+        static uint8_t pt[OPAL_MAX_PAYLOAD + 16], ct[OPAL_MAX_PAYLOAD + 16];
+        uint8_t key[16] = {1, 2, 3}, nonce[13] = {4}, aad[12] = {5};
+        int64_t t0 = esp_timer_get_time();
+        for (int i = 0; i < n; i++) oc_ccm_encrypt(key, nonce, aad, sizeof aad, pt, len, ct);
+        int64_t t1 = esp_timer_get_time();
+        for (int i = 0; i < n; i++) oc_ccm_decrypt(key, nonce, aad, sizeof aad, ct, len + 8, pt);
+        int64_t t2 = esp_timer_get_time();
+        p32(res, (uint32_t)((t1 - t0) / n));
+        p32(res, (uint32_t)((t2 - t1) / n));
+        /* the generic version: its time, and whether both agree on random inputs of every length */
+        static uint8_t ct2[OPAL_MAX_PAYLOAD + 16];
+        int64_t t3 = esp_timer_get_time();
+        for (int i = 0; i < n; i++) oc_ccm_encrypt_psa(key, nonce, aad, sizeof aad, pt, len, ct2);
+        p32(res, (uint32_t)((esp_timer_get_time() - t3) / n));
+        uint32_t mismatches = 0;
+        for (int l = 0; l <= OPAL_MAX_PAYLOAD; l += 7) {
+            esp_fill_random(pt, l);
+            esp_fill_random(key, 16);
+            esp_fill_random(nonce, 13);
+            int al = l % 30;
+            oc_ccm_encrypt(key, nonce, pt + 1, al, pt, l, ct);
+            oc_ccm_encrypt_psa(key, nonce, pt + 1, al, pt, l, ct2);
+            if (memcmp(ct, ct2, l + 8)) mismatches++;
+            static uint8_t back[OPAL_MAX_PAYLOAD + 16];
+            if (oc_ccm_decrypt(key, nonce, pt + 1, al, ct, l + 8, back) || memcmp(back, pt, l)) mismatches++;
+            ct[l / 2] ^= 1; /* a flipped bit must be rejected */
+            if (!oc_ccm_decrypt(key, nonce, pt + 1, al, ct, l + 8, back)) mismatches++;
+        }
+        p32(res, mismatches);
+        p32(res, (uint32_t)opal_selftest());
         return ST_OK;
     }
     case 0x30: {

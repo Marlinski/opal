@@ -7,24 +7,13 @@
 #include "opal_esp.h"
 #include "sdkconfig.h"
 
-#if CONFIG_OPAL_PHY_RATE_1M
-#define DEF_RATE 0
-#elif CONFIG_OPAL_PHY_RATE_2M
-#define DEF_RATE 1
-#elif CONFIG_OPAL_PHY_RATE_12M
-#define DEF_RATE 3
-#elif CONFIG_OPAL_PHY_RATE_24M
-#define DEF_RATE 4
-#else
-#define DEF_RATE 2
-#endif
 #ifndef CONFIG_OPAL_EPOCH_S
 #define CONFIG_OPAL_EPOCH_S 900
 #endif
 
 static const setting_t T[SET_COUNT] = {
     {SET_TX_POWER, 0, "tx_power_dbm", 2, 20, CONFIG_OPAL_TX_POWER_DBM},
-    {SET_PHY_RATE, 0, "phy_rate", 0, 4, DEF_RATE},
+    {SET_PHY_RATE, 0, "phy_rate", 0, 26, 0}, /* automatic, per neighbour */
     {SET_SOCIAL_CHANNEL, SET_F_REBOOT, "social_channel", 1, 13, CONFIG_OPAL_SOCIAL_CHANNEL},
     {SET_IMIN_MS, 0, "trickle_imin_ms", 10, 10000, CONFIG_OPAL_IMIN_MS},
     {SET_IMAX_MS, 0, "trickle_imax_ms", 10, 60000, CONFIG_OPAL_IMAX_MS},
@@ -33,6 +22,7 @@ static const setting_t T[SET_COUNT] = {
     {SET_EPOCH_S, 0, "privacy_epoch_s", 10, 86400, CONFIG_OPAL_EPOCH_S},
     {SET_NBR_REPORT, 0, "nbr_report", 0, 2, OPAL_REPORT_TRUSTED},
     {SET_LINK_REPORT_S, 0, "link_report_s", 0, 3600, 0},
+    {SET_TX_WINDOW, 0, "tx_window", 1, 8, 1}, /* more than 1 locks ESP-NOW up now and then (bench 2026-12-26-l2rate) */
 };
 static int32_t V[SET_COUNT];
 
@@ -63,7 +53,9 @@ static int apply(int id)
     case SET_TX_POWER:
         return opal_esp_set_tx_power(V[id - 1]);
     case SET_PHY_RATE:
-        return opal_esp_set_rate(V[id - 1]);
+        return opal_esp_set_rate(V[id - 1] - 1); /* 0: automatic, per neighbour */
+    case SET_TX_WINDOW:
+        return opal_esp_set_window(V[id - 1]);
     case SET_IMIN_MS:
     case SET_IMAX_MS:
     case SET_TRICKLE_K:

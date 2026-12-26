@@ -91,7 +91,12 @@ fn name_of(services: &[(u32, Vec<u8>)]) -> Option<String> {
 
 /// A setting's value as people read it.
 fn value_str(s: &Setting) -> String {
-    const RATES: [&str; 5] = ["1 Mb/s", "2 Mb/s", "6 Mb/s", "12 Mb/s", "24 Mb/s"];
+    // phy_rate: 0 automatic, else 1 + an index in the firmware's rate table
+    const RATES: [&str; 27] = [
+        "automatic", "1 Mb/s DSSS", "2 Mb/s DSSS", "6 Mb/s", "9 Mb/s", "12 Mb/s", "18 Mb/s", "24 Mb/s", "36 Mb/s",
+        "48 Mb/s", "54 Mb/s", "MCS0", "MCS1", "MCS2", "MCS3", "MCS4", "MCS5", "MCS6", "MCS7", "MCS0 SGI", "MCS1 SGI",
+        "MCS2 SGI", "MCS3 SGI", "MCS4 SGI", "MCS5 SGI", "MCS6 SGI", "MCS7 SGI",
+    ];
     match s.name.as_str() {
         "phy_rate" => RATES.get(s.value as usize).map(|r| r.to_string()).unwrap_or_else(|| s.value.to_string()),
         _ => s.value.to_string(),
@@ -730,7 +735,7 @@ fn describe_device(q: &str, out: Out) -> Result<()> {
     kv("Neighbours:", nbrs.len().to_string());
     println!("Settings:");
     for s in &settings {
-        let rate = if s.name == "phy_rate" { " (0 = 1 Mb/s, 1 = 2, 2 = 6, 3 = 12, 4 = 24)" } else { "" };
+        let rate = if s.name == "phy_rate" { " (0 = automatic, 3 = 6 Mb/s, 7 = 24 Mb/s, 11..18 = MCS0..7, 19..26 = MCS0..7 SGI)" } else { "" };
         println!("  {:<18}{:>8}   ({}–{}, default {}{}){rate}", s.name, value_str(s), s.min, s.max, s.default, if s.after_reboot { ", after reboot" } else { "" });
     }
     println!("Counters:");

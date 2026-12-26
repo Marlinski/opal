@@ -7,7 +7,7 @@
 
 enum {
     SET_TX_POWER = 1,  /* dBm, 2..20, live */
-    SET_PHY_RATE,      /* 0 = 1 Mb/s DSSS, 1 = 2 Mb/s DSSS, 2 = 6, 3 = 12, 4 = 24 Mb/s OFDM, live */
+    SET_PHY_RATE,      /* 0 = automatic, else 1 + an index in the port's rate table (3 = 6 Mb/s OFDM), live */
     SET_SOCIAL_CHANNEL,/* 1..13, every node must agree, after a reboot */
     SET_IMIN_MS,       /* Trickle, live */
     SET_IMAX_MS,
@@ -16,7 +16,8 @@ enum {
     SET_EPOCH_S,       /* privacy epoch, every node must agree, live */
     SET_NBR_REPORT,    /* who gets our link table when they ask: 0 nobody, 1 mesh members and contacts, 2 all */
     SET_LINK_REPORT_S, /* period of link reports in the beacons to our meshes, 0 = off (default) */
-    SET_COUNT = SET_LINK_REPORT_S
+    SET_TX_WINDOW,     /* unicast frames handed to the radio driver at once, 1..8, live */
+    SET_COUNT = SET_TX_WINDOW
 };
 
 #define SET_F_REBOOT 0x01 /* takes effect after a reboot */
