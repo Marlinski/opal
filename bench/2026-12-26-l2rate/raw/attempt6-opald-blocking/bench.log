@@ -1,0 +1,48 @@
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 3, "rate_name": "6M", "final_rate": "6M", "attempts_per_rate": {"6M": [613, 613]}
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 5, "rate_name": "12M", "final_rate": "12M", "attempts_per_rate": {"12M": [939, 93
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 7, "rate_name": "24M", "final_rate": "24M", "attempts_per_rate": {"24M": [1179, 1
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 8, "rate_name": "36M", "final_rate": "36M", "attempts_per_rate": {"6M": [24, 24],
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 12, "rate_name": "MCS1", "final_rate": "MCS1", "attempts_per_rate": {"MCS1": [952
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 13, "rate_name": "MCS2", "final_rate": "MCS2", "attempts_per_rate": {"MCS2": [104
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"MCS3": [119
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 15, "rate_name": "MCS4", "final_rate": "MCS4", "attempts_per_rate": {"6M": [3, 3]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 16, "rate_name": "MCS5", "final_rate": "MCS5", "attempts_per_rate": {"6M": [66, 6
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 17, "rate_name": "MCS6", "final_rate": "MCS6", "attempts_per_rate": {"6M": [34, 3
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 18, "rate_name": "MCS7", "final_rate": "MCS7", "attempts_per_rate": {"6M": [75, 7
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 3, "rate_name": "6M", "final_rate": "6M", "attempts_per_rate": {"6M": [822, 822]}
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 5, "rate_name": "12M", "final_rate": "12M", "attempts_per_rate": {"6M": [1, 1], "
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 7, "rate_name": "24M", "final_rate": "24M", "attempts_per_rate": {"6M": [2, 2], "
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 8, "rate_name": "36M", "final_rate": "36M", "attempts_per_rate": {"6M": [32, 32],
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 12, "rate_name": "MCS1", "final_rate": "MCS1", "attempts_per_rate": {"6M": [1, 1]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 13, "rate_name": "MCS2", "final_rate": "MCS2", "attempts_per_rate": {"6M": [1, 1]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 15, "rate_name": "MCS4", "final_rate": "MCS4", "attempts_per_rate": {"6M": [3, 3]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 16, "rate_name": "MCS5", "final_rate": "MCS5", "attempts_per_rate": {"6M": [86, 8
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 17, "rate_name": "MCS6", "final_rate": "MCS6", "attempts_per_rate": {"6M": [56, 5
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 18, "rate_name": "MCS7", "final_rate": "MCS7", "attempts_per_rate": {"6M": [70, 7
+{"series": "auto", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS4", "attempts_per_rate": {"6M": [2, 2]
+{"series": "auto", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS2", "attempts_per_rate": {"6M": [11, 1
+{"series": "auto", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS4", "attempts_per_rate": {"6M": [8, 8]
+{"series": "auto", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS4", "attempts_per_rate": {"6M": [7, 7]
+{"series": "auto", "dir": "B->A", "run": 1, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS3", "attempts_per_rate": {"6M": [8, 8]
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"MCS3": [11
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [1, 1
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [1, 1
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"MCS3": [16
+{"series": "usb", "path": "host->dongle", "run": 1, "kbps": 4375.4, "raw": {"size": 1440, "warmup": 2.0, "secs": 4.993, "confirm_every": 32, "window": 8, "units
+{"series": "usb", "path": "dongle->host", "run": 1, "kbps": 978.2, "radio_kbps": 5888.4, "raw": {"size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "fi
+Traceback (most recent call last):
+  File "/home/lucien/work/opal/tools/l2rate_bench.py", line 129, in <module>
+    main(*sys.argv[1:])
+    ~~~~^^^^^^^^^^^^^^^
+  File "/home/lucien/work/opal/tools/l2rate_bench.py", line 117, in main
+    m = l2_host(sock_a, sock_b, hx(addr_b), "0x88B5")
+  File "/home/lucien/work/opal/tools/l2rate_bench.py", line 88, in l2_host
+    return json.loads(subprocess.run(cmd_, capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1])
+                      ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['/usr/bin/python3', '-I', '/home/lucien/work/opal/tools/l2_perf.py', '/run/opal/opal-2abc.sock', '/run/opal/opal-2a94.sock', '--dst', '56:49:9b:0e:f8:bb', '--proto', '0x88B5', '--size', '1440', '--warmup', '2', '--secs', '5', '--confirm-every', '32', '--window', '8', '--json']' returned non-zero exit status 1.

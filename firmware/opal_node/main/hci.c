@@ -835,10 +835,63 @@ static int command(uint8_t op, rd_t *r, pkt_t *res)
         return ST_OK;
     }
     case 0x1C: { /* RADIO.DEBUG [wedge u8] -> 8 counters (u32 each); wedge 1: test the stuck-driver recovery */
-        if (rest(r) && g8(r) == 1) opal_esp_debug_wedge();
+        uint8_t t = rest(r) ? g8(r) : 0; /* 1 wedge; 2 / 3 retries off / on; 4 / 5 hold rate changes on / off */
+        if (t == 1) opal_esp_debug_wedge();
+        if (t == 2 || t == 3) opal_esp_debug_no_retry(t == 2);
+        if (t == 4 || t == 5) opal_esp_debug_hold_rate(t == 4);
         uint32_t d[8];
         opal_esp_debug(d);
         for (int i = 0; i < 8; i++) p32(res, d[i]);
+        p32(res, g_usb_rescues); /* 9th: bytes rescued from a stalled USB receive FIFO, times */
+        p32(res, opal_esp_debug_held()); /* 10th: frames held back for a rate change (test) */
+        p32(res, opal_esp_debug_rc_resets()); /* 11th: rate controller restarts after a fall in signal */
+        return ST_OK;
+    }
+    case 0x1D: { /* RANGE.RESPOND on u8 -> ap_mac[6]: the hidden SoftAP that answers FTM (feasibility) */
+        uint8_t on = g8(r);
+        if (r->bad) return ST_MALFORMED;
+        uint8_t mac[6] = {0};
+        if (opal_esp_ftm_respond(on != 0, mac) != 0) return ST_NOT_APPLIED;
+        for (int i = 0; i < 6; i++) p8(res, mac[i]);
+        return ST_OK;
+    }
+    case 0x1E: { /* RANGE.FTM resp_mac[6] channel u8 frames u8 -> status u8, rtt_raw u32, rtt_est u32,
+                  * dist_cm u32, n u8, n x (rssi i8, rtt_ps u32) */
+        const uint8_t *mac = gbytes(r, 6);
+        uint8_t ch = g8(r), frames = g8(r);
+        if (r->bad) return ST_MALFORMED;
+        static opal_esp_ftm_result_t fr;
+        int e = opal_esp_ftm_initiate(mac, ch, frames, 4000, &fr);
+        if (e != 0) return e == -3 ? ST_NOT_APPLIED : ST_RANGE;
+        p8(res, fr.status);
+        p32(res, fr.rtt_raw_ns);
+        p32(res, fr.rtt_est_ns);
+        p32(res, fr.dist_est_cm);
+        p8(res, fr.n);
+        for (int i = 0; i < fr.n; i++) {
+            p8(res, (uint8_t)fr.rssi[i]);
+            p32(res, fr.rtt_ps[i]);
+        }
+        return ST_OK;
+    }
+    case 0x1F: { /* RADIO.RC dst[6] -> cur u8, n u8, n x (rate u8, p u16, dt_us u32, age_ms u32) */
+        const uint8_t *mac = gbytes(r, 6);
+        if (r->bad) return ST_MALFORMED;
+        int cur = 0;
+        uint16_t p[16];
+        uint32_t dt[16], age[16];
+        opal_esp_lock();
+        int n = opal_esp_rc_state(mac, &cur, p, dt, age);
+        opal_esp_unlock();
+        if (!n) return ST_UNKNOWN;
+        p8(res, (uint8_t)cur);
+        p8(res, (uint8_t)n);
+        for (int i = 0; i < n; i++) {
+            p8(res, (uint8_t)opal_esp_rc_ladder(i));
+            p16(res, p[i]);
+            p32(res, dt[i]);
+            p32(res, age[i]);
+        }
         return ST_OK;
     }
     case 0x1B: { /* CRYPTO.BENCH: len16 n16 -> us per encryption, us per decryption (u32 each) */

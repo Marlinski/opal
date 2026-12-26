@@ -77,6 +77,9 @@ changes, and when the neighbour is first heard.
 | 0x1A | PERF.RX | `reset u8` | `units u32, bytes u32, first_us u32, last_us u32` |
 | 0x1B | CRYPTO.BENCH | `len u16, n u16` | `enc_us u32, dec_us u32, psa_enc_us u32, mismatches u32, selftest_failures u32` |
 | 0x1C | RADIO.DEBUG | [`wedge u8`] | 8 × `u32` driver counters (see below) |
+| 0x1D | RANGE.RESPOND | `on u8` | `ap_mac[6]` |
+| 0x1E | RANGE.FTM | `ap_mac[6], channel u8, frames u8` | `status u8, rtt_raw_ns u32, rtt_est_ns u32, dist_cm u32, n u8, n × (rssi i8, rtt_ps u32)` |
+| 0x1F | RADIO.RC | `dst[6]` | `cur u8, n u8, n × (rate u8, p u16, dt_us u32, age_ms u32)` |
 | 0x30 | OTA.BEGIN | `size u32` | `max u32, partition str` (erases first: a few seconds) |
 | 0x31 | OTA.DATA | `offset u32, data` (≤ 1024 bytes) | `next u32` (on error, the offset to resend from) |
 | 0x32 | OTA.END | `sha256[32]` of the whole image | — ; the image becomes the boot image |
@@ -113,7 +116,7 @@ fall of 10 dB in signal starts again from a guess made from the signal. A failed
 steps down, then at the base rate, before the core hears of a failure. The ladder: 6 Mb/s, MCS1–7, MCS7
 with the short guard interval.
 
-**Test operations (0x19–0x1C)** need no host in the data path: PERF.TX generates `size`-byte unicast
+**Test operations (0x19–0x1F)** need no host in the data path: PERF.TX generates `size`-byte unicast
 frames on the controller for `ms` milliseconds (100–4000) at `rate` (255 automatic, 0 the setting, else
 as `phy_rate`) with `window` in flight, then restores the settings. The receiving controller counts them
 (protocol 0x88B6, read with PERF.RX) or, with `to_host` 1, hands them to its host as 0x88B5 UNITDATA.ind.
@@ -122,7 +125,18 @@ one. RADIO.DEBUG returns and resets: sends, send callbacks, rate changes (low 16
 (high 16), then frames in flight | watchdog firings << 8 | Wi-Fi restarts << 12 | last send error << 16,
 then µs per rate change | task loop turns << 8 | task stage << 28, then the mean µs spent in the send
 call, from a callback to the next send, and from a send to its callback. With `wedge` 1 every send fails
-until the stuck-driver recovery restarts Wi-Fi: a test of that recovery.
+until the stuck-driver recovery restarts Wi-Fi: a test of that recovery. 2 and 3 turn retries at a more
+robust rate off and on again (a test: a fixed rate then never changes); 4 and 5 hold a peer's rate
+change until nothing is in flight, and stop doing so. Three more `u32` follow the eight: the times bytes
+were rescued from a stalled USB receive FIFO, the frames held back for a rate change, and the rate
+controller restarts after a fall in signal.
+
+RANGE.RESPOND opens (1) or closes (0) a hidden SoftAP on the current channel that answers 802.11mc FTM
+requests, and gives its address; RANGE.FTM runs one FTM session against such an address (`channel` 0:
+ours; `frames` 0, 16, 24, 32 or 64) and returns the driver's report with every frame's RTT and RSSI.
+Both are for the ranging feasibility tests (docs/ranging.md). RADIO.RC shows the automatic rate
+controller of one neighbour: its current step and, per step, the first-attempt success ratio (0–1024),
+the measured send-to-confirmation time of a lone frame, and how old that measurement is.
 
 **Stuck driver.** If no send callback comes for 1 s with frames in flight, they are confirmed as failed
 (watchdog). Twice in a row, or 1 s of sends refused for lack of memory, and the controller restarts

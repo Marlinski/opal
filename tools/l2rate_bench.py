@@ -85,7 +85,7 @@ def l2_host(sock_a, sock_b, dst, proto):
     cmd_ = [sys.executable, "-I", os.path.join(HERE, "l2_perf.py"), sock_a] + ([sock_b] if sock_b else []) + \
            ["--dst", dst, "--proto", proto, "--size", "1440", "--warmup", "2", "--secs", "5", "--confirm-every", "32",
             "--window", "8", "--json"]
-    return json.loads(subprocess.run(cmd_, capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1])
+    return json.loads(subprocess.run(cmd_, capture_output=True, text=True, check=True, timeout=90).stdout.strip().splitlines()[-1])
 
 
 def main(sock_a, sock_b, out):

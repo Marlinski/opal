@@ -145,7 +145,7 @@ def main():
     t0 = time.time()
     t_start, t_end = t0 + a.warmup, t0 + a.warmup + a.secs
     asked = set()
-    while time.time() < t_end + 0.5 or pending_stats:
+    while time.time() < t_end + 0.5 or pending_stats or len(asked) < 2:  # both edges asked, even if a send ran late
         now = time.time()
         for name, at in (("start", t_start), ("end", t_end)):
             if now >= at and name not in asked:
@@ -172,7 +172,7 @@ def main():
                     t = 0
                 tx.send(struct.pack("<BH", 0x40, t) + dst + struct.pack(">H", a.proto) + payload)
                 sent += 1
-        elif not pending_stats and time.time() > t_end + 0.5:
+        elif not pending_stats and len(asked) == 2 and time.time() > t_end + 0.5:
             break
         for p in tx.packets(0.02):
             if p[0] == 0x81 and len(p) >= 4:

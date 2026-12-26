@@ -59,6 +59,14 @@ with timestamped frames, and the driver returns the RTT [4]. The work for OPAL:
 4. **Service.** `OPAL-RANGE.request(addr) → distance, spread, channels`, an HCI op and `opal range NODE`.
    The result can also feed the link tables, next to RSSI.
 
+**First results, without a ruler** (bench/2026-12-27-ftm). The responder and the HCI ops are in place
+(RANGE.RESPOND, RANGE.FTM; `tools/ftm_test.py`), and FTM runs next to ESP-NOW. The SoftAP has to be forced
+to 20 MHz. A 32-frame session (about 2 s) repeats to 3–8 cm (1σ). The offset to calibrate stays put within
+one boot and survives Wi-Fi restarts. It differs per channel, though, and every chip reset moves it by up to
+about 2 m, the same in both directions; RF calibration has nothing to do with it. So until that boot delay is
+pinned down, FTM measures changes in distance precisely, and absolute distance only after a calibration in
+the same boot.
+
 ### Stage 2: two-way multi-carrier phase ranging (research; the path to about 10 cm)
 
 The InPhase and Bluetooth Channel Sounding scheme, on the ESP32-S3's raw I/Q path (esp-sdr [7]): A transmits

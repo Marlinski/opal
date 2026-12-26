@@ -1,0 +1,29 @@
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 3, "rate_name": "6M", "final_rate": "6M", "attempts_per_rate": {"6M": [624, 624]}
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 5, "rate_name": "12M", "final_rate": "12M", "attempts_per_rate": {"6M": [2, 2], "
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 7, "rate_name": "24M", "final_rate": "24M", "attempts_per_rate": {"6M": [1, 1], "
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 8, "rate_name": "36M", "final_rate": "36M", "attempts_per_rate": {"6M": [32, 32],
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 12, "rate_name": "MCS1", "final_rate": "MCS1", "attempts_per_rate": {"6M": [1, 1]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 13, "rate_name": "MCS2", "final_rate": "MCS2", "attempts_per_rate": {"6M": [1, 1]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 15, "rate_name": "MCS4", "final_rate": "MCS4", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 16, "rate_name": "MCS5", "final_rate": "MCS5", "attempts_per_rate": {"6M": [74, 7
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 17, "rate_name": "MCS6", "final_rate": "MCS6", "attempts_per_rate": {"6M": [53, 5
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 18, "rate_name": "MCS7", "final_rate": "MCS7", "attempts_per_rate": {"6M": [82, 8
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 3, "rate_name": "6M", "final_rate": "6M", "attempts_per_rate": {"6M": [818, 818]}
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 5, "rate_name": "12M", "final_rate": "12M", "attempts_per_rate": {"6M": [1, 1], "
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 7, "rate_name": "24M", "final_rate": "24M", "attempts_per_rate": {"24M": [1966, 1
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 8, "rate_name": "36M", "final_rate": "36M", "attempts_per_rate": {"6M": [29, 29],
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 12, "rate_name": "MCS1", "final_rate": "MCS1", "attempts_per_rate": {"MCS1": [145
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 13, "rate_name": "MCS2", "final_rate": "MCS2", "attempts_per_rate": {"6M": [1, 1]
+  retry after: PERF.TX status -2, opal_send said ?
+  retry after: PERF.TX status -2, opal_send said ?
+  retry after: PERF.TX status -2, opal_send said ?
+Traceback (most recent call last):
+  File "/home/lucien/work/opal/tools/l2rate_bench.py", line 112, in <module>
+    main(*sys.argv[1:])
+    ~~~~^^^^^^^^^^^^^^^
+  File "/home/lucien/work/opal/tools/l2rate_bench.py", line 82, in main
+    m = perf(a, b, addr_b, r, w)
+  File "/home/lucien/work/opal/tools/l2rate_bench.py", line 39, in perf
+    raise RuntimeError("PERF.TX failed three times")
+RuntimeError: PERF.TX failed three times

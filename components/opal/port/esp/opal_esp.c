@@ -57,6 +57,9 @@ typedef struct {
     uint8_t attempt;
     bool probe;
     bool used;
+    bool held;      /* its rate was chosen before it was held back: keep it */
+    bool alone;     /* nothing else was in flight when it was sent */
+    int64_t t_sent; /* when this attempt was handed to ESP-NOW, us */
     uint32_t order; /* send order: ESP-NOW confirms come in it */
 } fl_t;
 
@@ -68,12 +71,11 @@ static const uint8_t LADDER[NSTEP] = {2, 11, 12, 13, 14, 15, 16, 17, 25}; /* 6M,
 typedef struct {
     uint16_t p[NSTEP];          /* success ratio of first attempts, EWMA, 0..1024 */
     uint16_t att[NSTEP], ok[NSTEP]; /* in the current interval */
-    uint32_t dt[NSTEP];         /* measured time per frame when backlogged, us, EWMA; 0: not measured */
+    uint32_t dt[NSTEP];         /* measured send-to-confirmation time of a frame alone in flight, us, EWMA; 0: none */
     uint32_t t_dt[NSTEP];       /* when dt was last measured, ms */
     uint32_t t_upd;             /* start of the interval, ms */
     uint32_t t_fail[NSTEP];     /* last failed probe of each step, ms */
-    int64_t t_prev;             /* last confirmation for this peer, us */
-    int8_t prev_rate;           /* rate of that frame */
+    uint8_t fail_streak[NSTEP];  /* failed probes in a row: each doubles the rest */
     int8_t cur;                 /* step in use */
     int8_t applied;             /* rate index set in ESP-NOW for this peer, -1: none yet */
     int8_t probe_step;          /* step of the probe block in progress, -1: none */
@@ -82,6 +84,7 @@ typedef struct {
     uint16_t n_since_probe;
     uint8_t n_probes;
     int8_t rssi;                /* of its last frame */
+    int16_t rssi_fast, rssi_slow; /* averages of its frames' RSSI, x16: weights 1/4 and 1/32 */
     bool init;
 } rc_t;
 
@@ -161,9 +164,11 @@ static volatile uint64_t s_sum_call, s_sum_gap, s_sum_flight; /* us: in esp_now_
 static volatile uint32_t s_n_gap, s_watchdog, s_send_err;
 static volatile uint16_t s_last_err;
 static int64_t s_nomem_since; /* first of a run of ESP_ERR_ESPNOW_NO_MEM, us; 0: none */
-static volatile bool s_wedged; /* test of the recovery */
+static volatile bool s_wedged;   /* test of the recovery */
+static volatile bool s_no_retry; /* test: no retries, so a fixed rate never changes */
 static uint8_t s_wd_run;      /* watchdog firings with no confirmation between them */
 static volatile uint32_t s_restarts;
+static volatile uint32_t s_rc_resets; /* rate controller restarts after a fall in signal */
 static volatile uint32_t s_loops;  /* task loop turns */
 static volatile uint8_t s_stage;   /* where the task is: 1 waiting, 2 events, 3 poll */
 
@@ -254,12 +259,13 @@ static uint32_t step_tp(int k)
     return 1500u * 8 * 1000 / us;
 }
 
-/* First guess from the received signal: about 3 dB of margin per step above -88 dBm at 6 Mb/s. */
+/* First guess from the received signal: each step's sensitivity, no margin (measured on the bench: MCS3 delivers
+ * every first attempt at -81 dBm); a guess too high falls back after two failures. */
 static int rssi_step(int rssi)
 {
     static const int8_t need[NSTEP] = {-88, -85, -82, -79, -75, -71, -69, -67, -66};
     int k = 0;
-    while (k + 1 < NSTEP && rssi >= need[k + 1] + 6) k++;
+    while (k + 1 < NSTEP && rssi >= need[k + 1]) k++;
     return k;
 }
 
@@ -270,6 +276,7 @@ static void rc_reset(rc_t *c, int rssi)
         c->p[k] = k <= g ? 900 : 0;
         c->att[k] = c->ok[k] = 0;
         c->t_fail[k] = 0;
+        c->fail_streak[k] = 0;
         c->dt[k] = 0;
     }
     c->cur = (int8_t)g;
@@ -277,19 +284,23 @@ static void rc_reset(rc_t *c, int rssi)
     c->n_since_probe = 0;
     c->probe_step = -1;
     c->probe_left = 0;
-    c->prev_rate = -1;
     c->t_upd = ms_now();
     c->init = true;
 }
 
-/* Frames per second a step delivers: measured when possible (it includes the driver's hidden
- * retransmissions and its per-frame cost), else the airtime model. Times the success ratio. */
+/* What does not depend on the rate: the send call and the gap to the next send (measured: about 0.5 ms). */
+#define RC_FIXED_US 500
+
+/* Frames per second a step delivers: its measured send-to-confirmation time when recent (that includes the
+ * driver's own retries), else the airtime model, plus the fixed cost; times the success ratio. */
 static uint32_t rc_tp(const rc_t *c, int k, uint32_t now)
 {
-    uint32_t fps = c->dt[k] && now - c->t_dt[k] < 2000 ? 1000000u / c->dt[k] : step_tp(k) * 1000 / (1500 * 8);
-    return fps * c->p[k] / 1024;
+    uint32_t us = c->dt[k] && now - c->t_dt[k] < 2000 ? c->dt[k] : 1500u * 8 * 1000 / step_tp(k) + 600;
+    return 1000000u / (us + RC_FIXED_US) * c->p[k] / 1024;
 }
 
+/* The step with the best goodput. Within 5%, the higher step wins: with one frame in flight the driver's fixed
+ * cost per frame makes neighbouring steps measure alike, and the faster one leaves more air to the others. */
 static int rc_best(const rc_t *c, uint32_t now)
 {
     int best = 0;
@@ -297,8 +308,12 @@ static int rc_best(const rc_t *c, uint32_t now)
     for (int k = 0; k < NSTEP; k++) {
         if (!c->dt[k] && k != c->cur) continue; /* only steps actually measured compete */
         uint32_t t = rc_tp(c, k, now);
-        if (t > bt) bt = t, best = k;
+        if ((uint64_t)t * 105 >= (uint64_t)bt * 100) bt = t > bt ? t : bt, best = k;
     }
+    /* leave the current step only for 10% better: a frame's time swings with the driver's hidden retries */
+    if (best != c->cur && c->cur >= 0 && c->cur < NSTEP && c->p[c->cur] > 512 &&
+        (uint64_t)rc_tp(c, best, now) * 100 < (uint64_t)rc_tp(c, c->cur, now) * 110)
+        return c->cur;
     return best;
 }
 
@@ -329,10 +344,15 @@ static int rc_pick(rc_t *c, uint8_t attempt, bool *probe)
         return LADDER[c->probe_step];
     }
     c->probe_step = -1;
-    if (++c->n_since_probe >= 50) {
+    /* a step above that was never measured is worth a look soon: climbing from the first guess takes 10 frames
+     * a step instead of 50 */
+    bool unknown_up = c->cur + 1 < NSTEP && !c->dt[c->cur + 1] && !c->t_fail[c->cur + 1];
+    if (++c->n_since_probe >= (unknown_up ? 10 : 50)) {
         uint32_t now = ms_now();
         int k = (++c->n_probes % 4 == 0) ? c->cur - 1 : c->cur + 1;
-        if (k >= 0 && k < NSTEP && now - c->t_fail[k] >= (c->p[k] < 300 ? 500u : 100u)) {
+        /* a failed probe costs the driver's whole retry chain (about 8 ms at a step that does not work): a step
+         * that keeps failing rests 100 ms, then 200, 400 ... up to 3.2 s, or until the signal rises */
+        if (k >= 0 && k < NSTEP && now - c->t_fail[k] >= (100u << c->fail_streak[k])) {
             c->n_since_probe = 0;
             c->probe_step = (int8_t)k;
             c->probe_left = 5;
@@ -350,7 +370,7 @@ static int step_of(int rate)
     return -1;
 }
 
-static void rc_result(rc_t *c, const fl_t *f, bool ok, bool backlogged)
+static void rc_result(rc_t *c, const fl_t *f, bool ok)
 {
     int k = step_of(f->rate);
     int64_t t = esp_timer_get_time();
@@ -360,17 +380,18 @@ static void rc_result(rc_t *c, const fl_t *f, bool ok, bool backlogged)
         if (ok) {
             c->ok[k]++;
             if (k == c->cur) c->fail_run = 0;
-            /* the spacing of two confirmations at the same rate, with frames waiting: its time per frame */
-            if (backlogged && c->prev_rate == f->rate && c->t_prev) {
-                uint32_t d = (uint32_t)(t - c->t_prev);
+            /* a frame alone in flight: from its send to its confirmation is the time the rate costs */
+            if (f->alone && f->t_sent) {
+                uint32_t d = (uint32_t)(t - f->t_sent);
                 if (d < 50000) {
-                    c->dt[k] = c->dt[k] && now - c->t_dt[k] < 1000 ? (c->dt[k] * 3 + d) / 4 : d;
+                    c->dt[k] = c->dt[k] && now - c->t_dt[k] < 1000 ? (c->dt[k] * 7 + d) / 8 : d;
                     c->t_dt[k] = now;
                 }
             }
         } else {
             if (f->probe) {
                 c->t_fail[k] = now;
+                if (c->fail_streak[k] < 5) c->fail_streak[k]++;
                 c->probe_left = 0; /* abandon the block */
             }
             if (k == c->cur && ++c->fail_run >= 2 && c->cur > 0) { /* fast way down: do not wait for the average */
@@ -380,12 +401,11 @@ static void rc_result(rc_t *c, const fl_t *f, bool ok, bool backlogged)
             }
         }
     }
-    c->t_prev = t;
-    c->prev_rate = (int8_t)(f->attempt == 0 ? f->rate : -1);
     if (f->probe && ok && c->probe_left == 0 && k == c->probe_step && c->dt[k]) {
         /* the block is in: compare now, and if the step above won, look further up soon */
         int was = c->cur;
         c->probe_step = -1;
+        c->fail_streak[k] = 0;
         c->cur = (int8_t)rc_best(c, now);
         if (c->cur > was) c->n_since_probe = 40;
     }
@@ -476,6 +496,7 @@ static int ensure_peer(const uint8_t *mac)
     s.rc[slot].init = false;
     s.rc[slot].applied = -1;
     s.rc[slot].rssi = (int8_t)rssi_of(mac);
+    s.rc[slot].rssi_fast = s.rc[slot].rssi_slow = (int16_t)(s.rc[slot].rssi * 16);
     add_peer(mac);
     return slot;
 }
@@ -488,17 +509,33 @@ static int peer_slot(const uint8_t *mac)
 }
 
 /* Hands one attempt to ESP-NOW. False if the driver refused it (the frame is then the caller's). */
+/* Test (s_hold_rate): change a peer's rate only with nothing in flight. A frame that needs a change waits
+ * here, and goes first once the radio is free. */
+static fl_t s_def;
+static bool s_def_used;
+static volatile bool s_hold_rate;
+static volatile uint32_t s_held;
+
 static bool attempt(fl_t *f)
 {
     const uint8_t *dst = BCAST;
     if (f->slot >= 0) {
         rc_t *c = &s.rc[f->slot];
         dst = s.peers[f->slot];
-        if (s_auto) {
+        if (f->held) {
+            f->held = false; /* chosen already */
+        } else if (s_auto) {
             if (!c->init) rc_reset(c, c->rssi);
             f->rate = (uint8_t)rc_pick(c, f->attempt, &f->probe);
         } else {
             f->rate = (uint8_t)(f->attempt ? DEF_RATE : s_rate);
+        }
+        if (s_hold_rate && c->applied != f->rate && s.fl_n > 0) {
+            s_def = *f;
+            s_def.held = true;
+            s_def_used = true;
+            s_held++;
+            return true; /* the port has it */
         }
         if (c->applied != f->rate) {
             apply_rate(dst, f->rate);
@@ -526,6 +563,8 @@ static bool attempt(fl_t *f)
     s_t_send = t1;
     s_sends++;
     s_att[f->rate]++;
+    f->alone = s.fl_n == 0;
+    f->t_sent = t1;
     f->used = true;
     f->order = ++s.order;
     for (int i = 0; i < MAX_INFLIGHT; i++)
@@ -539,7 +578,15 @@ static bool attempt(fl_t *f)
 
 static void send_next(void)
 {
-    while (s.count > 0 && s.fl_n < s.window) {
+    if (s_def_used && s.fl_n == 0) {
+        fl_t f = s_def;
+        s_def_used = false;
+        if (!attempt(&f)) {
+            free(f.data);
+            post_txdone(f.tag, false, CK_DIRECT);
+        }
+    }
+    while (!s_def_used && s.count > 0 && s.fl_n < s.window) {
         txi_t it = s.txq[s.head];
         s.head = (s.head + 1) % TXQ;
         s.count--;
@@ -638,6 +685,46 @@ void opal_esp_debug_wedge(void)
     s_wedged = true;
 }
 
+void opal_esp_debug_no_retry(bool on)
+{
+    s_no_retry = on;
+}
+
+void opal_esp_debug_hold_rate(bool on)
+{
+    s_hold_rate = on;
+}
+
+uint32_t opal_esp_debug_held(void)
+{
+    return s_held;
+}
+
+uint32_t opal_esp_debug_rc_resets(void)
+{
+    return s_rc_resets;
+}
+
+int opal_esp_rc_ladder(int i)
+{
+    return i >= 0 && i < NSTEP ? LADDER[i] : -1;
+}
+
+int opal_esp_rc_state(const uint8_t mac[6], int *cur, uint16_t p[], uint32_t dt[], uint32_t age[])
+{
+    int k = peer_slot(mac);
+    if (k < 0) return 0;
+    const rc_t *c = &s.rc[k];
+    uint32_t now = ms_now();
+    *cur = c->cur;
+    for (int i = 0; i < NSTEP; i++) {
+        p[i] = c->p[i];
+        dt[i] = c->dt[i];
+        age[i] = c->dt[i] ? now - c->t_dt[i] : 0;
+    }
+    return NSTEP;
+}
+
 /* The 802.11 ACK is sent only for frames addressed to the radio's own MAC,
  * so the MAC must be the OPAL address. Changing it needs Wi-Fi stopped. */
 static int p_set_address(void *c, const uint8_t a[6])
@@ -678,6 +765,11 @@ int opal_esp_set_tx_power(int dbm)
     s.tx_dbm = (int8_t)dbm;
     if (s.wifi_up && esp_wifi_set_max_tx_power(s.tx_dbm * 4) != ESP_OK) return -1;
     return 0;
+}
+
+int opal_esp_channel(void)
+{
+    return s.channel;
 }
 
 int opal_esp_tx_power_q(void)
@@ -721,7 +813,21 @@ static void handle(ev_t *e)
         if (k >= 0 && e->rssi) {
             rc_t *c = &s.rc[k];
             /* a sudden drop of 10 dB (a wall, a pocket): start again from the signal, without waiting */
-            if (c->init && c->rssi && e->rssi < c->rssi - 10 && s_auto) rc_reset(c, e->rssi);
+            /* a sudden fall of 10 dB in the averaged signal (a wall, a pocket): start again from the signal.
+             * One frame is not enough: at -80 dBm single readings swing by that much. */
+            if (!c->rssi_slow) c->rssi_fast = c->rssi_slow = (int16_t)(e->rssi * 16);
+            c->rssi_fast += (int16_t)((e->rssi * 16 - c->rssi_fast) / 4);
+            c->rssi_slow += (int16_t)((e->rssi * 16 - c->rssi_slow) / 32);
+            if (c->init && s_auto && c->rssi_fast < c->rssi_slow - 10 * 16) {
+                rc_reset(c, c->rssi_fast / 16);
+                c->rssi_slow = c->rssi_fast;
+                s_rc_resets++;
+            } else if (c->init && s_auto && c->rssi_fast > c->rssi_slow + 6 * 16) {
+                /* the signal came back up by 6 dB: the steps that failed may work now, try them without waiting */
+                for (int k = 0; k < NSTEP; k++) c->t_fail[k] = 0, c->fail_streak[k] = 0;
+                c->n_since_probe = 50;
+                c->rssi_slow = c->rssi_fast;
+            }
             c->rssi = e->rssi;
         }
         opal_input(s.o, e->src, e->data, e->len, e->rssi);
@@ -738,10 +844,10 @@ static void handle(ev_t *e)
         s.fl[k].used = false;
         s.fl_n--;
         if (e->ok) s_ok[f.rate]++;
-        if (f.slot >= 0 && s_auto) rc_result(&s.rc[f.slot], &f, e->ok, s.count > 0 || s.fl_n >= s.window - 1);
+        if (f.slot >= 0 && s_auto) rc_result(&s.rc[f.slot], &f, e->ok);
         /* a failed unicast goes again at a more robust rate: the core hears of a failure only when the
          * neighbour did not answer at 6 Mb/s either (the receiver drops a duplicate as a replay) */
-        int tries = s_auto ? 3 : (s_rate == DEF_RATE ? 1 : 2);
+        int tries = s_no_retry ? 1 : s_auto ? 3 : (s_rate == DEF_RATE ? 1 : 2);
         if (!e->ok && f.slot >= 0 && f.attempt + 1 < tries && !s_radio_off) {
             f.attempt++;
             if (attempt(&f)) return; /* the retry takes the freed place in flight */

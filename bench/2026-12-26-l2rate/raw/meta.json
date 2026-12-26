@@ -1,0 +1,237 @@
+{
+ "date": "2026-12-26T22:40:54+01:00",
+ "git": "802e1d1 + opald client queues (uncommitted)",
+ "kernel": "Linux 7.3.9-arch1-1",
+ "cpu": "Intel(R) Core(TM) i5-3210M CPU @ 2.50GHz",
+ "esp_idf": "v6.1.1",
+ "build": "-O2 (CONFIG_COMPILER_OPTIMIZATION_PERF), dynamic Wi-Fi TX buffers, AMPDU TX on (ESP-NOW does not aggregate), stuck-driver watchdog, Wi-Fi restart, controller reset as last resort",
+ "devices": [
+  {
+   "addr": "56:49:9b:0e:f8:bb",
+   "api": 2,
+   "channel": 6,
+   "chip": "esp32s3",
+   "device": "opal-2a94",
+   "epoch": 0,
+   "firmware": "f7767dc-dirty",
+   "ipv4": "10.58.200.200",
+   "ipv6": "fd4f:5041:4c00:0:66b9:dbb0:ce5e:3aa2",
+   "ipv6_ll": "fe80::66b9:dbb0:ce5e:3aa2",
+   "neighbours": 2,
+   "ota": true,
+   "partition": "ota_1",
+   "pending_verify": false,
+   "privacy": false,
+   "pub": "e31f15c3fcd2b17631c1ad65c2b2a470e0ff95ca8d953a42da9d53d6cbfa6a50",
+   "rev": 2,
+   "socket": "/run/opal/opal-2a94.sock"
+  },
+  {
+   "addr": "26:e6:50:b8:95:a5",
+   "api": 2,
+   "channel": 6,
+   "chip": "esp32s3",
+   "device": "opal-2abc",
+   "epoch": 0,
+   "firmware": "f7767dc-dirty",
+   "ipv4": "10.161.104.52",
+   "ipv6": "fd4f:5041:4c00:0:62d6:236a:7009:6d6c",
+   "ipv6_ll": "fe80::62d6:236a:7009:6d6c",
+   "neighbours": 2,
+   "ota": true,
+   "partition": "ota_1",
+   "pending_verify": false,
+   "privacy": false,
+   "pub": "ecaee9f2d0b0e11d92ad74517421b4bf1a8ad3aee0ff69426da167a2d9894c35",
+   "rev": 2,
+   "socket": "/run/opal/opal-2abc.sock"
+  }
+ ],
+ "settings": {
+  "2abc": {
+   "opal-2abc": [
+    {
+     "after_reboot": false,
+     "default": 20,
+     "max": 20,
+     "min": 2,
+     "name": "tx_power_dbm",
+     "value": 20
+    },
+    {
+     "after_reboot": false,
+     "default": 0,
+     "max": 26,
+     "min": 0,
+     "name": "phy_rate",
+     "value": 0
+    },
+    {
+     "after_reboot": true,
+     "default": 6,
+     "max": 13,
+     "min": 1,
+     "name": "social_channel",
+     "value": 6
+    },
+    {
+     "after_reboot": false,
+     "default": 100,
+     "max": 10000,
+     "min": 10,
+     "name": "trickle_imin_ms",
+     "value": 100
+    },
+    {
+     "after_reboot": false,
+     "default": 1000,
+     "max": 60000,
+     "min": 10,
+     "name": "trickle_imax_ms",
+     "value": 1000
+    },
+    {
+     "after_reboot": false,
+     "default": 2,
+     "max": 16,
+     "min": 0,
+     "name": "trickle_k",
+     "value": 2
+    },
+    {
+     "after_reboot": false,
+     "default": 1,
+     "max": 16,
+     "min": 0,
+     "name": "trickle_delta",
+     "value": 1
+    },
+    {
+     "after_reboot": false,
+     "default": 900,
+     "max": 86400,
+     "min": 10,
+     "name": "privacy_epoch_s",
+     "value": 900
+    },
+    {
+     "after_reboot": false,
+     "default": 1,
+     "max": 2,
+     "min": 0,
+     "name": "nbr_report",
+     "value": 1
+    },
+    {
+     "after_reboot": false,
+     "default": 0,
+     "max": 3600,
+     "min": 0,
+     "name": "link_report_s",
+     "value": 0
+    },
+    {
+     "after_reboot": false,
+     "default": 1,
+     "max": 8,
+     "min": 1,
+     "name": "tx_window",
+     "value": 1
+    }
+   ]
+  },
+  "2a94": {
+   "opal-2a94": [
+    {
+     "after_reboot": false,
+     "default": 20,
+     "max": 20,
+     "min": 2,
+     "name": "tx_power_dbm",
+     "value": 20
+    },
+    {
+     "after_reboot": false,
+     "default": 0,
+     "max": 26,
+     "min": 0,
+     "name": "phy_rate",
+     "value": 0
+    },
+    {
+     "after_reboot": true,
+     "default": 6,
+     "max": 13,
+     "min": 1,
+     "name": "social_channel",
+     "value": 6
+    },
+    {
+     "after_reboot": false,
+     "default": 100,
+     "max": 10000,
+     "min": 10,
+     "name": "trickle_imin_ms",
+     "value": 100
+    },
+    {
+     "after_reboot": false,
+     "default": 1000,
+     "max": 60000,
+     "min": 10,
+     "name": "trickle_imax_ms",
+     "value": 1000
+    },
+    {
+     "after_reboot": false,
+     "default": 2,
+     "max": 16,
+     "min": 0,
+     "name": "trickle_k",
+     "value": 2
+    },
+    {
+     "after_reboot": false,
+     "default": 1,
+     "max": 16,
+     "min": 0,
+     "name": "trickle_delta",
+     "value": 1
+    },
+    {
+     "after_reboot": false,
+     "default": 900,
+     "max": 86400,
+     "min": 10,
+     "name": "privacy_epoch_s",
+     "value": 900
+    },
+    {
+     "after_reboot": false,
+     "default": 1,
+     "max": 2,
+     "min": 0,
+     "name": "nbr_report",
+     "value": 1
+    },
+    {
+     "after_reboot": false,
+     "default": 0,
+     "max": 3600,
+     "min": 0,
+     "name": "link_report_s",
+     "value": 0
+    },
+    {
+     "after_reboot": false,
+     "default": 1,
+     "max": 8,
+     "min": 1,
+     "name": "tx_window",
+     "value": 1
+    }
+   ]
+  }
+ },
+ "links": "FROM \\ HEARS (dBm)  b895a5  0ef8bb  02edbc\n26:e6:50:b8:95:a5   \u2014       -68     -55\n56:49:9b:0e:f8:bb   -68     \u2014       -64\nea:14:79:02:ed:bc   -56     -65     \u2014\n\nID      NODE               NAME\nb895a5  26:e6:50:b8:95:a5  opal-2abc (this pc)\n0ef8bb  56:49:9b:0e:f8:bb  opal-2a94 (this pc)\n02edbc  ea:14:79:02:ed:bc  Phone (S3)"
+}

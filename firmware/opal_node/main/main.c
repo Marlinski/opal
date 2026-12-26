@@ -11,6 +11,7 @@
 #include "esp_console.h"
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
 #include "driver/usb_serial_jtag.h"
+#include "hal/usb_serial_jtag_ll.h"
 #include "esp_ota_ops.h"
 #include "hci.h"
 #include "settings.h"
@@ -601,6 +602,26 @@ static void con_out(const char *s, size_t n)
     out_unlock();
 }
 
+volatile uint32_t g_usb_rescues;
+
+/* The USB-Serial-JTAG driver reads its 64-byte receive FIFO only in the "packet received" interrupt. Under
+ * heavy host traffic that interrupt can be lost with bytes left in the FIFO (seen on the S3: data available,
+ * no interrupt pending): nothing reads them again, the FIFO stays full and the host's writes block for ever.
+ * When a read times out, take any bytes stranded there ourselves: with the interrupt masked, first what
+ * the ring buffer already holds (it came first), then the FIFO. Returns the bytes put in buf. */
+static int usb_rescue(uint8_t *buf, int cap)
+{
+    if (!usb_serial_jtag_ll_rxfifo_data_available()) return 0;
+    usb_serial_jtag_ll_disable_intr_mask(USB_SERIAL_JTAG_INTR_SERIAL_OUT_RECV_PKT);
+    int n = usb_serial_jtag_read_bytes(buf, cap, 0);
+    while (n < cap && usb_serial_jtag_ll_rxfifo_data_available())
+        n += (int)usb_serial_jtag_ll_read_rxfifo(buf + n, (uint32_t)(cap - n));
+    usb_serial_jtag_ll_clr_intsts_mask(USB_SERIAL_JTAG_INTR_SERIAL_OUT_RECV_PKT);
+    usb_serial_jtag_ll_ena_intr_mask(USB_SERIAL_JTAG_INTR_SERIAL_OUT_RECV_PKT);
+    g_usb_rescues++;
+    return n;
+}
+
 static void console_task(void *arg)
 {
     (void)arg;
@@ -612,7 +633,8 @@ static void console_task(void *arg)
     con_out("opal> ", 6);
     fflush(stdout);
     for (;;) {
-        int n = usb_serial_jtag_read_bytes(buf, sizeof buf, portMAX_DELAY);
+        int n = usb_serial_jtag_read_bytes(buf, sizeof buf, pdMS_TO_TICKS(20));
+        if (n <= 0) n = usb_rescue(buf, sizeof buf);
         for (int i = 0; i < n; i++) {
             char c = (char)buf[i];
             if (pkt) {
