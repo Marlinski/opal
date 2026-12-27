@@ -83,6 +83,18 @@ because each step is self-contained. If the sum is random, the ESP32-S3 cannot d
 and stage 1 is the ceiling. Secondary risks: the raw transmit path is experimental, and timing the
 turnaround precisely needs the radio under our control rather than the Wi-Fi driver.
 
+**What the tools offer (checked 27 Dec 2026).** esp-sdr supports the S3: burst I/Q captures of up to
+16 380 samples at 80, 40 or 16 MS/s, and a continuous stream decimated to 15.6–250 kS/s over USB. It is a
+standalone firmware with its own serial protocol, licensed GPL-3.0, and it only receives. It says nothing
+about phase coherence, lock detection ("there is no reliable lock indicator") or coexistence with Wi-Fi.
+The transmit side can come from ESP-IDF's RF test functions (`CONFIG_ESP_PHY_ENABLE_CERT_TEST`):
+`esp_phy_wifi_tx_tone(start, chan, backoff)` sends a continuous tone on a Wi-Fi channel. So the
+feasibility test is in reach without writing a radio driver: one board sends a tone, the other captures
+with esp-sdr. That half of the exchange shows whether a capture's phase is stable from burst to burst.
+The full two-way test needs one chip to capture and then transmit without relocking its LO, so the
+capture and the tone have to live in one firmware. Two costs before starting: the GPL licence of esp-sdr
+if its code enters OPAL, and losing Wi-Fi on both boards while it runs.
+
 Positive signs: ESPARGOS made ESP32 CSI phase-coherent across chips by sharing a reference clock and a phase
 reference signal [11], so the RF chain itself holds phase; what is unknown is the turnaround between receive
 and transmit inside one chip.

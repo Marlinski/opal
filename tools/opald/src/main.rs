@@ -23,7 +23,7 @@ use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::os::fd::FromRawFd;
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::sync::atomic::{AtomicU16, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU16, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -157,16 +157,35 @@ struct Stats {
 /// for it are dropped, and only for it.
 struct Client {
     tx: mpsc::SyncSender<Vec<u8>>,
+    queued: Arc<AtomicUsize>, // frames waiting for this client's writer
     subs: HashSet<u32>,
     sub_all: bool,
 }
 
 const CLIENT_QUEUE: usize = 1024; // frames
+/// Slots kept for replies and confirmations: a client that does not read its indications fills the queue
+/// with them, and must still get the answer to its next command.
+const CLIENT_RESERVED: usize = 64;
 
 impl Client {
-    /// False once the client is gone.
+    /// A reply or a confirmation. False once the client is gone.
     fn send(&self, f: Vec<u8>) -> bool {
-        !matches!(self.tx.try_send(f), Err(mpsc::TrySendError::Disconnected(_)))
+        self.queued.fetch_add(1, Ordering::Relaxed);
+        match self.tx.try_send(f) {
+            Ok(()) => true,
+            Err(e) => {
+                self.queued.fetch_sub(1, Ordering::Relaxed);
+                !matches!(e, mpsc::TrySendError::Disconnected(_))
+            }
+        }
+    }
+
+    /// An indication: dropped for this client when its queue is nearly full.
+    fn indicate(&self, f: Vec<u8>) -> bool {
+        if self.queued.load(Ordering::Relaxed) >= CLIENT_QUEUE - CLIENT_RESERVED {
+            return true;
+        }
+        self.send(f)
     }
 }
 
@@ -352,7 +371,7 @@ impl Daemon {
 
     fn to_clients(&self, raw: &[u8]) {
         let f = frame(raw);
-        self.clients.lock().unwrap().retain(|_, c| c.send(f.clone()));
+        self.clients.lock().unwrap().retain(|_, c| c.indicate(f.clone()));
     }
 
     fn svc_to_client(c: &mut Client, addr: &Addr, svcs: &[(u32, Vec<u8>)], force: bool) -> bool {
@@ -368,7 +387,7 @@ impl Daemon {
             p.push(d.len() as u8);
             p.extend_from_slice(d);
         }
-        c.send(frame(&p))
+        if force { c.send(frame(&p)) } else { c.indicate(frame(&p)) } // forced: the answer to a query
     }
 
     fn on_event(&self, ev: Event, raw: Vec<u8>) {
@@ -444,15 +463,18 @@ impl Daemon {
         let id = self.next_client.fetch_add(1, Ordering::Relaxed);
         let Ok(mut w) = s.try_clone() else { return };
         let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(CLIENT_QUEUE);
+        let queued = Arc::new(AtomicUsize::new(0));
+        let q = queued.clone();
         thread::spawn(move || {
             for f in rx {
+                q.fetch_sub(1, Ordering::Relaxed);
                 if w.write_all(&f).is_err() {
                     break;
                 }
             }
             let _ = w.shutdown(std::net::Shutdown::Both); // ends the reader too
         });
-        self.clients.lock().unwrap().insert(id, Client { tx, subs: HashSet::new(), sub_all: false });
+        self.clients.lock().unwrap().insert(id, Client { tx, queued, subs: HashSet::new(), sub_all: false });
         let mut r = s;
         let mut d = Deframer::default();
         let mut buf = [0u8; 4096];
