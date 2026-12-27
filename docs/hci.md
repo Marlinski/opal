@@ -105,15 +105,17 @@ code is compiled in.
 | 8 | `privacy_epoch_s` | 10–86400 (every node must agree) | 900 | at once |
 | 9 | `nbr_report` | 0 nobody, 1 mesh members and contacts, 2 anyone: who may read our table with `NBR.QUERY` | 1 | at once |
 | 10 | `link_report_s` | 0–3600: period of the link reports sent in the beacons to each mesh with another member in range; 0 off | 0 | at once |
-| 11 | `tx_window` | 1–8: unicast frames handed to the radio before the first is confirmed. 2 is ~70% faster but locks the ESP-NOW driver up about once per 12 000 frames (recovered by a controller reset): for tests | 1 | at once |
+| 11 | `tx_window` | 1–8: unicast frames handed to the radio before the first is confirmed. 2 is ~60% faster but locks the ESP-NOW driver up about once per 12 000–33 000 frames, whatever the rate and retries (recovered by a controller reset): for tests | 1 | at once |
 
 **Automatic rate.** Per neighbour, the controller keeps the first-attempt success ratio of each rate
-(averaged every 25 ms, weight 1/4) and the measured time per frame when frames are waiting, which
-includes the driver's own retries. It uses the rate with the best measured goodput. Every 50 frames it
-sends a block of 5 probes one step up, or now and then one step down; a step whose probe failed rests
-for 100 ms, 500 ms if it mostly fails. Two failures in a row at the current rate step down at once. A
-fall of 10 dB in signal starts again from a guess made from the signal. A failed frame is tried again two
-steps down, then at the base rate, before the core hears of a failure. The ladder: 6 Mb/s, MCS1–7, MCS7
+(averaged every 25 ms, weight 1/4) and, for frames sent alone, the time from send to confirmation
+(weight 1/8), which includes the driver's own retries. It uses the rate with the best goodput, counting
+about 0.5 ms of fixed cost per frame, and leaves the current rate only for one 10% better. It sends a
+block of 5 probes one step up every 50 frames (every 10 while the step above was never measured), or
+now and then one step down. A step whose probe failed rests 100 ms, doubling at each failure up to 3.2 s;
+a rise of 6 dB in the averaged signal ends the rests. Two failures in a row at the current rate step down
+at once. A fall of 10 dB in the averaged signal starts again from a guess made from the signal. A failed
+frame is tried again two steps down, then at the base rate, before the core hears of a failure. The ladder: 6 Mb/s, MCS1–7, MCS7
 with the short guard interval.
 
 **Test operations (0x19–0x1F)** need no host in the data path: PERF.TX generates `size`-byte unicast

@@ -370,13 +370,12 @@ ol.refs li::marker{content:"[" counter(list-item) "] "}
 <tr><td>Firmware update, 834 KB, from the phone</td><td class="n">5–7 s</td></tr>
 </tbody></table></div>
 
-<p>Two observations matter for what comes next. TCP is limited by the 12.6&nbsp;ms a full frame takes, most of it USB and scheduling on both sides rather than air time: batching several frames per USB transfer, or a faster PHY rate chosen per neighbour, are the obvious next steps. And group frames, sent once, are the honest probe of a link: unicast retransmissions hide raw loss, at the cost of latency.</p>
+<p>Two observations matter for what comes next. TCP is limited by the 12.6&nbsp;ms a full frame takes, most of it USB and scheduling on both sides rather than air time: batching several frames per USB transfer, or a faster PHY rate chosen per neighbour, are the obvious next steps. (Since then the controller chooses the PHY rate per neighbour, and on-chip goodput went from 3.7 to about 6.3&nbsp;Mb/s on a −81&nbsp;dBm link; the USB-Serial-JTAG peripheral now caps the host at about 4.5&nbsp;Mb/s: <span class="tt">bench/2026-12-26-l2rate</span>.) And group frames, sent once, are the honest probe of a link: unicast retransmissions hide raw loss, at the cost of latency.</p>
 
 <h2 id="s-gaps">Not yet implemented</h2>
 <ol class="steps">
 <li>The driver's channel policy: rendezvous exist as primitives and work, but nothing triggers them automatically yet (Rule&nbsp;4).</li>
 <li>Group key distribution, and group frames with NACK or leader-based reliability.</li>
-<li>Rate adaptation per neighbour; every frame uses the configured rate.</li>
 <li>Opportunistic retransmission and multi-hop forwarding, which belong above the link layer.</li>
 <li>OPAL's own PHY: version 1 relies on the 802.11 PHY and MAC.</li>
 </ol>
