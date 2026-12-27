@@ -1,0 +1,120 @@
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 3, "rate_name": "6M", "final_rate": "6M", "attempts_per_rate": {"6M": [640, 640]}
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 5, "rate_name": "12M", "final_rate": "12M", "attempts_per_rate": {"6M": [3, 3], "
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 7, "rate_name": "24M", "final_rate": "24M", "attempts_per_rate": {"6M": [9, 9], "
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 8, "rate_name": "36M", "final_rate": "36M", "attempts_per_rate": {"6M": [115, 115
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 12, "rate_name": "MCS1", "final_rate": "MCS1", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 13, "rate_name": "MCS2", "final_rate": "MCS2", "attempts_per_rate": {"6M": [1, 1]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 15, "rate_name": "MCS4", "final_rate": "MCS4", "attempts_per_rate": {"6M": [117, 
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 16, "rate_name": "MCS5", "final_rate": "MCS5", "attempts_per_rate": {"6M": [131, 
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 17, "rate_name": "MCS6", "final_rate": "MCS6", "attempts_per_rate": {"6M": [138, 
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 18, "rate_name": "MCS7", "final_rate": "MCS7", "attempts_per_rate": {"6M": [143, 
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 3, "rate_name": "6M", "final_rate": "6M", "attempts_per_rate": {"6M": [843, 843]}
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 5, "rate_name": "12M", "final_rate": "12M", "attempts_per_rate": {"6M": [1, 1], "
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 7, "rate_name": "24M", "final_rate": "24M", "attempts_per_rate": {"6M": [12, 12],
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 8, "rate_name": "36M", "final_rate": "36M", "attempts_per_rate": {"6M": [125, 124
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 12, "rate_name": "MCS1", "final_rate": "MCS1", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 13, "rate_name": "MCS2", "final_rate": "MCS2", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 15, "rate_name": "MCS4", "final_rate": "MCS4", "attempts_per_rate": {"6M": [125, 
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 16, "rate_name": "MCS5", "final_rate": "MCS5", "attempts_per_rate": {"6M": [142, 
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 17, "rate_name": "MCS6", "final_rate": "MCS6", "attempts_per_rate": {"6M": [150, 
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 18, "rate_name": "MCS7", "final_rate": "MCS7", "attempts_per_rate": {"6M": [153, 
+{"series": "auto", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS2", "attempts_per_rate": {"6M": [2, 2]
+{"series": "auto", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS2", "attempts_per_rate": {"6M": [2, 2]
+{"series": "auto", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS3", "attempts_per_rate": {"6M": [1, 1]
+  retry after: PERF.TX status -2, opal_send said ?
+  retry after: PERF.TX status -2, opal_send said ?
+{"series": "auto", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS2", "attempts_per_rate": {"6M": [2, 2]
+{"series": "auto", "dir": "B->A", "run": 1, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2]
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [3, 3
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [1, 1
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "usb", "path": "host->dongle", "run": 1, "kbps": 4436.3, "raw": {"size": 1440, "warmup": 2.0, "secs": 4.897, "confirm_every": 32, "window": 8, "units
+{"series": "usb", "path": "dongle->host", "run": 1, "kbps": 6237.6, "radio_kbps": 6233.9, "raw": {"size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "f
+{"series": "usb", "path": "host->host", "run": 1, "kbps": 3924.6, "raw": {"size": 1440, "warmup": 2.0, "secs": 4.594, "confirm_every": 32, "window": 8, "units_q
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 3, "rate_name": "6M", "final_rate": "6M", "attempts_per_rate": {"6M": [668, 668]}
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 5, "rate_name": "12M", "final_rate": "12M", "attempts_per_rate": {"6M": [2, 1], "
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 7, "rate_name": "24M", "final_rate": "24M", "attempts_per_rate": {"6M": [13, 13],
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 8, "rate_name": "36M", "final_rate": "36M", "attempts_per_rate": {"6M": [116, 116
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 12, "rate_name": "MCS1", "final_rate": "MCS1", "attempts_per_rate": {"6M": [1, 1]
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 13, "rate_name": "MCS2", "final_rate": "MCS2", "attempts_per_rate": {"6M": [1, 1]
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 15, "rate_name": "MCS4", "final_rate": "MCS4", "attempts_per_rate": {"6M": [117, 
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 16, "rate_name": "MCS5", "final_rate": "MCS5", "attempts_per_rate": {"6M": [132, 
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 17, "rate_name": "MCS6", "final_rate": "MCS6", "attempts_per_rate": {"6M": [138, 
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 18, "rate_name": "MCS7", "final_rate": "MCS7", "attempts_per_rate": {"6M": [143, 
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 3, "rate_name": "6M", "final_rate": "6M", "attempts_per_rate": {"6M": [841, 841]}
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 5, "rate_name": "12M", "final_rate": "12M", "attempts_per_rate": {"6M": [2, 2], "
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 7, "rate_name": "24M", "final_rate": "24M", "attempts_per_rate": {"6M": [18, 18],
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 8, "rate_name": "36M", "final_rate": "36M", "attempts_per_rate": {"6M": [124, 124
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 12, "rate_name": "MCS1", "final_rate": "MCS1", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 13, "rate_name": "MCS2", "final_rate": "MCS2", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 15, "rate_name": "MCS4", "final_rate": "MCS4", "attempts_per_rate": {"6M": [124, 
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 16, "rate_name": "MCS5", "final_rate": "MCS5", "attempts_per_rate": {"6M": [143, 
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 17, "rate_name": "MCS6", "final_rate": "MCS6", "attempts_per_rate": {"6M": [149, 
+{"series": "fixed", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 18, "rate_name": "MCS7", "final_rate": "MCS7", "attempts_per_rate": {"6M": [157, 
+{"series": "auto", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS2", "attempts_per_rate": {"6M": [2, 2]
+{"series": "auto", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS2", "attempts_per_rate": {"6M": [1, 1]
+{"series": "auto", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS2", "attempts_per_rate": {"6M": [2, 2]
+{"series": "auto", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS2", "attempts_per_rate": {"6M": [2, 2]
+{"series": "auto", "dir": "B->A", "run": 2, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS2", "attempts_per_rate": {"6M": [1, 1]
+{"series": "window", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [1, 1
+{"series": "window", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "window", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "window", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [3, 3
+{"series": "window", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [3, 3
+{"series": "window", "dir": "A->B", "run": 2, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [1, 1
+{"series": "usb", "path": "host->dongle", "run": 2, "kbps": 4437.6, "raw": {"size": 1440, "warmup": 2.0, "secs": 4.895, "confirm_every": 32, "window": 8, "units
+{"series": "usb", "path": "dongle->host", "run": 2, "kbps": 6251.7, "radio_kbps": 6250.2, "raw": {"size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "f
+{"series": "usb", "path": "host->host", "run": 2, "kbps": 3912.9, "raw": {"size": 1440, "warmup": 2.0, "secs": 4.611, "confirm_every": 32, "window": 8, "units_q
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 3, "rate_name": "6M", "final_rate": "6M", "attempts_per_rate": {"6M": [668, 668]}
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 5, "rate_name": "12M", "final_rate": "12M", "attempts_per_rate": {"6M": [2, 2], "
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 7, "rate_name": "24M", "final_rate": "24M", "attempts_per_rate": {"6M": [12, 12],
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 8, "rate_name": "36M", "final_rate": "36M", "attempts_per_rate": {"6M": [115, 115
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 12, "rate_name": "MCS1", "final_rate": "MCS1", "attempts_per_rate": {"6M": [1, 1]
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 13, "rate_name": "MCS2", "final_rate": "MCS2", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [3, 3]
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 15, "rate_name": "MCS4", "final_rate": "MCS4", "attempts_per_rate": {"6M": [116, 
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 16, "rate_name": "MCS5", "final_rate": "MCS5", "attempts_per_rate": {"6M": [131, 
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 17, "rate_name": "MCS6", "final_rate": "MCS6", "attempts_per_rate": {"6M": [136, 
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 18, "rate_name": "MCS7", "final_rate": "MCS7", "attempts_per_rate": {"6M": [141, 
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 3, "rate_name": "6M", "final_rate": "6M", "attempts_per_rate": {"6M": [843, 843]}
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 5, "rate_name": "12M", "final_rate": "12M", "attempts_per_rate": {"6M": [2, 2], "
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 7, "rate_name": "24M", "final_rate": "24M", "attempts_per_rate": {"6M": [22, 22],
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 8, "rate_name": "36M", "final_rate": "36M", "attempts_per_rate": {"6M": [126, 126
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 12, "rate_name": "MCS1", "final_rate": "MCS1", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 13, "rate_name": "MCS2", "final_rate": "MCS2", "attempts_per_rate": {"MCS2": [177
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 15, "rate_name": "MCS4", "final_rate": "MCS4", "attempts_per_rate": {"6M": [124, 
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 16, "rate_name": "MCS5", "final_rate": "MCS5", "attempts_per_rate": {"6M": [143, 
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 17, "rate_name": "MCS6", "final_rate": "MCS6", "attempts_per_rate": {"6M": [151, 
+{"series": "fixed", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 18, "rate_name": "MCS7", "final_rate": "MCS7", "attempts_per_rate": {"6M": [156, 
+{"series": "auto", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS2", "attempts_per_rate": {"6M": [1, 1]
+{"series": "auto", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS2", "attempts_per_rate": {"6M": [2, 2]
+  retry after: PERF.TX status -2, opal_send said ?
+{"series": "auto", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS2", "attempts_per_rate": {"6M": [2, 2]
+  retry after: PERF.TX status -2, opal_send said ?
+{"series": "auto", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS2", "attempts_per_rate": {"6M": [2, 2]
+{"series": "auto", "dir": "B->A", "run": 3, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS2", "attempts_per_rate": {"6M": [1, 1]
+{"series": "window", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [3, 3
+{"series": "window", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "window", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+  retry after: PERF.TX status -2, opal_send said ?
+{"series": "window", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "window", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "window", "dir": "A->B", "run": 3, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "usb", "path": "host->dongle", "run": 3, "kbps": 4444.0, "raw": {"size": 1440, "warmup": 2.0, "secs": 4.885, "confirm_every": 32, "window": 8, "units
+{"series": "usb", "path": "dongle->host", "run": 3, "kbps": 6121.9, "radio_kbps": 6125.0, "raw": {"size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "f
+{"series": "usb", "path": "host->host", "run": 3, "kbps": 3919.9, "raw": {"size": 1440, "warmup": 2.0, "secs": 4.599, "confirm_every": 32, "window": 8, "units_q
+{"series": "crypto", "size": 16, "fast_enc_us": 53, "fast_dec_us": 47, "psa_enc_us": 112, "mismatches": 0, "selftest_failures": 0, "t": "2026-12-27T01:07:23"}
+{"series": "crypto", "size": 64, "fast_enc_us": 67, "fast_dec_us": 66, "psa_enc_us": 147, "mismatches": 0, "selftest_failures": 0, "t": "2026-12-27T01:07:25"}
+{"series": "crypto", "size": 128, "fast_enc_us": 84, "fast_dec_us": 83, "psa_enc_us": 193, "mismatches": 0, "selftest_failures": 0, "t": "2026-12-27T01:07:27"}
+{"series": "crypto", "size": 256, "fast_enc_us": 78, "fast_dec_us": 76, "psa_enc_us": 286, "mismatches": 0, "selftest_failures": 0, "t": "2026-12-27T01:07:29"}
+{"series": "crypto", "size": 512, "fast_enc_us": 87, "fast_dec_us": 85, "psa_enc_us": 475, "mismatches": 0, "selftest_failures": 0, "t": "2026-12-27T01:07:32"}
+{"series": "crypto", "size": 1024, "fast_enc_us": 105, "fast_dec_us": 104, "psa_enc_us": 842, "mismatches": 0, "selftest_failures": 0, "t": "2026-12-27T01:07:34
+{"series": "crypto", "size": 1440, "fast_enc_us": 119, "fast_dec_us": 117, "psa_enc_us": 1130, "mismatches": 0, "selftest_failures": 0, "t": "2026-12-27T01:07:3

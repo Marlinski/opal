@@ -1,0 +1,62 @@
+{
+ "date": "2026-12-27",
+ "title": "How fast can OPAL's L2 go on an ESP32-S3",
+ "kind": "l2rate",
+ "subtitle": "PHY rate, frames in flight, automatic rate per neighbour, AES-CCM, and the USB path, between two dongles at −81 dBm",
+ "question": "With the radio no longer held at 6 Mb/s, how much unicast goodput can OPAL's L2 get through ESP-NOW on an ESP32-S3? Does the automatic rate per neighbour find the best fixed rate? What do several frames in flight buy, and what does it cost? Where is the ceiling once a host sits behind USB?",
+ "runs_per_point": 3,
+ "tiles": [
+  [
+   "Automatic rate",
+   "6.26 Mb/s",
+   "1 frame in flight, 96% of the best fixed rate"
+  ],
+  [
+   "Old default (6M)",
+   "3.72 Mb/s",
+   "automatic gives 1.7×"
+  ],
+  [
+   "2 frames in flight",
+   "10.2 Mb/s",
+   "MCS3, but ESP-NOW locks up"
+  ],
+  [
+   "USB, host to dongle",
+   "4.44 Mb/s",
+   "the USB-Serial-JTAG ceiling"
+  ]
+ ],
+ "findings": [
+  "With one frame in flight the best fixed rates on this link (−81 dBm) are MCS2 and MCS3, at 6.5 Mb/s. The automatic rate gets 6.26 Mb/s A → B and 6.13 B → A, 96% of that, and 1.7× the old 6 Mb/s default (3.72). Rates above MCS3 fall to 0.5–0.7 Mb/s on this link, because the driver retries each frame many times at a rate that does not get through.",
+  "One frame in flight costs 1.0–1.2 ms from send to confirmation at MCS2–MCS3, of which about 0.4 ms is airtime. The rest is the ESP-NOW driver, so with one frame in flight about 6.5 Mb/s is the ceiling on this link.",
+  "Two frames in flight hide that cost: 10.2 Mb/s at MCS3, 9.85 with the automatic rate. More frames than two do not help (10.7 at 3, then down to 8.9 at 5–6). But with more than one frame in flight ESP-NOW locks up about once every 23 000–33 000 frames, with or without retries and rate changes (240 measurements, about 380 000 frames). Only a controller reset clears it, so the default stays at one.",
+  "The automatic rate measures each frame that is alone in flight from send to confirmation, keeps a first-attempt success ratio per step, and probes the step above in blocks of 5 frames. A step that fails a probe rests 100 ms, doubling up to 3.2 s, and a 6 dB rise in signal ends the rests. The first version (fixed rest, probing every 50 frames) got 5.4 Mb/s here, held back by probes at MCS4 that each cost about 8 ms of driver retries.",
+  "AES-CCM on the AES peripheral with DMA takes 119 µs to encrypt a 1440-byte frame, against 1130 µs for the generic PSA code (9.5×). Encryption is no longer a significant cost.",
+  "The USB path is the ceiling for a host. Host to dongle tops out at 4.44 Mb/s, and the dongle reading and discarding every byte reaches only 4.55 Mb/s: the USB-Serial-JTAG peripheral, about 112 µs per 64-byte USB packet. Dongle to host carries 6.24 Mb/s and host to host through both dongles 3.92. Going faster needs the S3's USB-OTG controller (TinyUSB), which loses the built-in JTAG and esptool's automatic reset."
+ ],
+ "setup": {
+  "Firmware": "OPAL node 308bfbf on both boards (ESP-IDF v6.1.1, -O2, dynamic Wi-Fi TX buffers)",
+  "Radio": "channel 6, transmit power 20 dBm, privacy off; RSSI −81 dBm both ways; PHY rate per series",
+  "Boards": "2 × ESP32-S3 development board (QFN56 rev v0.2, 4 MB flash, 2 MB PSRAM), on-board antenna: 2ABC (USB 28:84:85:69:2A:BC) = A, 2A94 (28:84:85:69:2A:94) = B",
+  "Host": "Intel(R) Core(TM) i5-3210M CPU @ 2.50GHz, Linux 7.3.9-arch1-1; opald (with the reply-slot fix of 308bfbf) on both dongles",
+  "Placement": "on one desk, fixed for the whole run; indoor, other Wi-Fi networks around (not measured); night, nobody in the room",
+  "Tools": "tools/l2rate_bench.py (PERF.TX, PERF.RX, CRYPTO.BENCH, RADIO.DEBUG over opald's sockets), tools/l2_perf.py for the USB paths, tools/lockup_test.py"
+ },
+ "method": [
+  "On-chip series: A's controller generates 1440-byte unicast frames for 2 s (PERF.TX), at the given PHY rate and number of frames in flight. B's controller counts what it receives (PERF.RX). Goodput is the payload received at B divided by the time from its first to its last frame. No USB is in the data path.",
+  "Fixed series: 6, 12, 24 and 36 Mb/s OFDM and MCS1–7, each with 1 and 2 frames in flight. Automatic series: 1 to 4 frames in flight A → B, and 1 in flight B → A. Frames-in-flight series: MCS3 with 1 to 6.",
+  "AES-CCM: CRYPTO.BENCH encrypts and decrypts each size 200 times on the AES peripheral and with the generic PSA code, compares the outputs, and runs the self-test vectors.",
+  "USB: host to dongle alone (data requests to an address that is not a neighbour, so nothing goes on the air); dongle to host alone (frames generated on A, which B hands to its host); host to host through both dongles (tools/l2_perf.py, window 8, one confirmation in 32). Separately, a raw OUT test streams bytes that the dongle's console discards, with opald stopped.",
+  "Three runs of every series, one after the other. Charts show the median and the range of the three. Each measurement records the sender's watchdog firings, Wi-Fi restarts and failed sends. A measurement whose controller reset during it is retried after 8 s, and the number of attempts is kept.",
+  "Lockup experiment (raw/lockup2): 2 frames in flight at 24M, MCS3 and automatic, 20 rounds of each combination of retries on or off and rate changes held or not, counting controller resets."
+ ],
+ "limitations": [
+  "One pair of boards, one placement, one night; the link was weaker (−81 dBm) than in the earlier benchmarks (−68), so the best rates here are not the best rates for a close link.",
+  "On-chip goodput leaves out the host. Through USB the host sees at most 4.4 Mb/s in and 6.2 out.",
+  "Measurements at 3 and 4 frames in flight needed retries after lockups (4 of 115 measurements): their numbers come from the attempt that completed.",
+  "24 Mb/s OFDM varied from run to run (2.6–3.6 Mb/s with 1 in flight) and 36 Mb/s and MCS4–7 did not work on this link. They are shown, not explained.",
+  "Earlier attempts are kept in raw/attempt1–8 and not used. They were stopped by static TX buffers, lockups, harness bugs, opald blocking on a slow client, a USB receive stall, and a dropped reply."
+ ],
+ "reproduce": "# both dongles on the same firmware, opald running for each\npython3 tools/l2rate_bench.py /run/opal/opal-2abc.sock /run/opal/opal-2a94.sock bench/DIR/raw\npython3 tools/lockup_test.py /run/opal/opal-2abc.sock /run/opal/opal-2a94.sock bench/DIR/raw/lockup2/runs.jsonl --rounds 20 --windows 2 --rates 7,14,255 --retries on,off --hold off,on\npython3 tools/l2rate_report.py bench/DIR"
+}

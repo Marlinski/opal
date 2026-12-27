@@ -1,0 +1,50 @@
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 3, "rate_name": "6M", "final_rate": "6M", "attempts_per_rate": {"6M": [636, 636]}
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 5, "rate_name": "12M", "final_rate": "12M", "attempts_per_rate": {"6M": [1, 1], "
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 7, "rate_name": "24M", "final_rate": "24M", "attempts_per_rate": {"6M": [5, 5], "
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 8, "rate_name": "36M", "final_rate": "36M", "attempts_per_rate": {"6M": [118, 119
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 12, "rate_name": "MCS1", "final_rate": "MCS1", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 13, "rate_name": "MCS2", "final_rate": "MCS2", "attempts_per_rate": {"6M": [1, 1]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [1, 1]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 15, "rate_name": "MCS4", "final_rate": "MCS4", "attempts_per_rate": {"6M": [117, 
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 16, "rate_name": "MCS5", "final_rate": "MCS5", "attempts_per_rate": {"6M": [131, 
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 17, "rate_name": "MCS6", "final_rate": "MCS6", "attempts_per_rate": {"6M": [138, 
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 18, "rate_name": "MCS7", "final_rate": "MCS7", "attempts_per_rate": {"6M": [142, 
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 3, "rate_name": "6M", "final_rate": "6M", "attempts_per_rate": {"6M": [841, 841]}
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 5, "rate_name": "12M", "final_rate": "12M", "attempts_per_rate": {"6M": [2, 2], "
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 7, "rate_name": "24M", "final_rate": "24M", "attempts_per_rate": {"6M": [12, 12],
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 8, "rate_name": "36M", "final_rate": "36M", "attempts_per_rate": {"6M": [124, 124
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 12, "rate_name": "MCS1", "final_rate": "MCS1", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 13, "rate_name": "MCS2", "final_rate": "MCS2", "attempts_per_rate": {"6M": [3, 3]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2]
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 15, "rate_name": "MCS4", "final_rate": "MCS4", "attempts_per_rate": {"6M": [126, 
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 16, "rate_name": "MCS5", "final_rate": "MCS5", "attempts_per_rate": {"6M": [142, 
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 17, "rate_name": "MCS6", "final_rate": "MCS6", "attempts_per_rate": {"6M": [151, 
+{"series": "fixed", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 18, "rate_name": "MCS7", "final_rate": "MCS7", "attempts_per_rate": {"6M": [156, 
+{"series": "auto", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 1]
+{"series": "auto", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2]
+{"series": "auto", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2]
+{"series": "auto", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2]
+{"series": "auto", "dir": "B->A", "run": 1, "size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "final_rate": "MCS2", "attempts_per_rate": {"6M": [13, 1
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [1, 1
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "window", "dir": "A->B", "run": 1, "size": 1440, "ms": 2000, "rate": 14, "rate_name": "MCS3", "final_rate": "MCS3", "attempts_per_rate": {"6M": [2, 2
+{"series": "usb", "path": "host->dongle", "run": 1, "kbps": 4436.3, "raw": {"size": 1440, "warmup": 2.0, "secs": 4.897, "confirm_every": 32, "window": 8, "units
+{"series": "usb", "path": "dongle->host", "run": 1, "kbps": 6286.8, "radio_kbps": 6285.8, "raw": {"size": 1440, "ms": 2000, "rate": 255, "rate_name": "auto", "f
+{"series": "usb", "path": "host->host", "run": 1, "kbps": 3906.8, "raw": {"size": 1440, "warmup": 2.0, "secs": 4.618, "confirm_every": 32, "window": 8, "units_q
+Traceback (most recent call last):
+  File "/home/lucien/work/opal/tools/l2rate_bench.py", line 129, in <module>
+    main(*sys.argv[1:])
+    ~~~~^^^^^^^^^^^^^^^
+  File "/home/lucien/work/opal/tools/l2rate_bench.py", line 99, in main
+    m = perf(a, b, addr_b, r, w)
+  File "/home/lucien/work/opal/tools/l2rate_bench.py", line 43, in perf
+    m = measure(tx, rx, dst, 1440, MS, rate, window, to_host)
+  File "/home/lucien/work/opal/tools/radio_perf.py", line 33, in measure
+    cmd(rx, 0x1A, b"\x01")  # reset the receiver's counters
+    ~~~^^^^^^^^^^^^^^^^^^^
+  File "/home/lucien/work/opal/tools/radio_perf.py", line 29, in cmd
+    raise TimeoutError(f"no answer to op {op:#x}")
+TimeoutError: no answer to op 0x1a

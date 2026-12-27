@@ -132,6 +132,16 @@ for w in (1, 2):
     lock_rows.append([f"{w}", len(rs), f"{n:,}", sum(r["watchdog"] for r in rs), k,
                       f"1 per {n // k:,} frames" if k else "none seen"])
 tab_lock = table(["frames in flight", "measurements", "frames sent", "lost confirmations (watchdog)", "lockups (controller reset)", "rate"], lock_rows)
+LK2 = [json.loads(l) for l in open(os.path.join(D, "raw", "lockup2", "runs.jsonl")) if l.strip()]
+lock2_rows = []
+for ret in ("on", "off"):
+    for hold in ("off", "on"):
+        rs = [r for r in LK2 if r["retries"] == ret and r["hold"] == hold]
+        n = sum(r["sent"] for r in rs)
+        k = sum(1 for r in rs if r["failed"])
+        lock2_rows.append([ret, hold, len(rs), f"{n:,}", k, f"1 per {n // k:,} frames" if k else "none seen"])
+tab_lock2 = table(["retries at a lower rate", "rate change waits for an empty pipe", "measurements", "frames sent",
+                   "lockups", "rate"], lock2_rows)
 lockups_bench = sum(1 for r in R if r.get("attempts_needed", 1) > 1)
 
 # ---------------------------------------------------------------- figure 4: AES-CCM per frame size
@@ -170,8 +180,8 @@ summary = {"date": setup["date"], "kind": "l2rate",
            "fixed_mbps": {n: {"w1": med(d["s1"]), "w2": med(d["s2"])} for n, _, d in rows1},
            "window_mcs3_mbps": {str(w): med(mb(sel("window", window=w))) for w in wins},
            "auto_mbps": {f"A->B w{w}": med(mb(sel("auto", dir="A->B", window=w))) for w in aw} |
-                        {"B->A w2": med(mb(sel("auto", dir="B->A", window=2)))},
-           "usb_mbps": {a: med(d["s1"]) for a, _, d in usb}, "lockups": lock_rows, "dongle_to_host_delivered_pct": med(d2h_share),
+                        {"B->A w1": med(mb(sel("auto", dir="B->A", window=1)))},
+           "usb_mbps": {a: med(d["s1"]) for a, _, d in usb}, "lockups": lock_rows, "lockups_by_cause": lock2_rows, "dongle_to_host_delivered_pct": med(d2h_share),
            "ccm_us": {str(r["size"]): {"psa_enc": r["psa_enc_us"], "enc": r["fast_enc_us"], "dec": r["fast_dec_us"]} for r in cr}}
 json.dump(summary, open(os.path.join(D, "summary.json"), "w"), indent=1)
 
@@ -190,6 +200,8 @@ page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name
 {leg2}{fig2}</figure>
 <figure><figcaption><b>Lockups: one against two frames in flight</b><span>The same mixed sequence (every fixed rate, then automatic, 2 s each), alternating the window, three rounds each (<code>tools/lockup_test.py</code>, <code>raw/lockup/</code>). A lockup: the sender's driver stops confirming and refuses frames; a Wi-Fi restart does not clear it, a controller reset does.</span></figcaption>
 {tab_lock}</figure>
+<figure><figcaption><b>What triggers it: not retries, not rate changes</b><span>Two frames in flight at 24M, MCS3 and automatic, 20 rounds of each combination (<code>raw/lockup2/</code>). With retries off and a fixed rate nothing about a frame ever changes, and it still locks up: the second frame in flight is the trigger.</span></figcaption>
+{tab_lock2}</figure>
 <figure><figcaption><b>USB is now the limit</b><span>The same radio link, with USB at one end, the other, or both. Dongle → host delivered {med(d2h_share):.0f}% of the frames the radio carried: the rest were dropped for lack of room towards the host.</span></figcaption>
 {fig3}<details><summary>Table view</summary>{tab3}</details></figure>
 <figure><figcaption><b>Encryption: from the generic code to the AES hardware</b><span>AES-CCM-128 with an 8-byte tag, as OPAL uses it, mean of 200 frames per size. The hardware path agrees with the generic one bit for bit.</span></figcaption>

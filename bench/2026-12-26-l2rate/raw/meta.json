@@ -1,0 +1,50 @@
+{
+ "date": "2026-12-27T01:05:00+01:00",
+ "git": "308bfbf-dirty",
+ "kernel": "Linux 7.3.9-arch1-1",
+ "cpu": "Intel(R) Core(TM) i5-3210M CPU @ 2.50GHz",
+ "esp_idf": "v6.1.1",
+ "build": "-O2 (CONFIG_COMPILER_OPTIMIZATION_PERF), dynamic Wi-Fi TX buffers, stuck-driver watchdog, Wi-Fi restart, controller reset as last resort; FTM enabled",
+ "devices": [
+  {
+   "addr": "56:49:9b:0e:f8:bb",
+   "api": 2,
+   "channel": 6,
+   "chip": "esp32s3",
+   "device": "opal-2a94",
+   "epoch": 0,
+   "firmware": "308bfbf",
+   "ipv4": "10.58.200.200",
+   "ipv6": "fd4f:5041:4c00:0:66b9:dbb0:ce5e:3aa2",
+   "ipv6_ll": "fe80::66b9:dbb0:ce5e:3aa2",
+   "neighbours": 1,
+   "ota": true,
+   "partition": "ota_1",
+   "pending_verify": false,
+   "privacy": false,
+   "pub": "e31f15c3fcd2b17631c1ad65c2b2a470e0ff95ca8d953a42da9d53d6cbfa6a50",
+   "rev": 2,
+   "socket": "/run/opal/opal-2a94.sock"
+  },
+  {
+   "addr": "26:e6:50:b8:95:a5",
+   "api": 2,
+   "channel": 6,
+   "chip": "esp32s3",
+   "device": "opal-2abc",
+   "epoch": 0,
+   "firmware": "308bfbf",
+   "ipv4": "10.161.104.52",
+   "ipv6": "fd4f:5041:4c00:0:62d6:236a:7009:6d6c",
+   "ipv6_ll": "fe80::62d6:236a:7009:6d6c",
+   "neighbours": 1,
+   "ota": true,
+   "partition": "ota_0",
+   "pending_verify": false,
+   "privacy": false,
+   "pub": "ecaee9f2d0b0e11d92ad74517421b4bf1a8ad3aee0ff69426da167a2d9894c35",
+   "rev": 2,
+   "socket": "/run/opal/opal-2abc.sock"
+  }
+ ]
+}
